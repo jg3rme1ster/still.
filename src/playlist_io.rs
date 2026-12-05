@@ -60,7 +60,7 @@ fn strict_id(id: &str) -> Result<()> {
             && id
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)),
-        "Die Playlist enthält eine ungültige YouTube-ID."
+        "The playlist contains an invalid YouTube video ID."
     );
     Ok(())
 }
@@ -69,18 +69,18 @@ impl PlaylistFile {
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.format == "still-playlists" && self.version == 1,
-            "Dieses Playlist-Format oder seine Version wird nicht unterstützt."
+            "This playlist format or version is unsupported."
         );
         ensure!(
             !self.playlists.is_empty() && self.playlists.len() <= MAX_PLAYLISTS,
-            "Eine Datei darf 1 bis {MAX_PLAYLISTS} Playlists enthalten."
+            "A file must contain between 1 and {MAX_PLAYLISTS} playlists."
         );
         let mut total = 0usize;
         for playlist in &self.playlists {
             input::name(&playlist.name, 60)?;
             ensure!(
                 ["manual", "smart"].contains(&playlist.kind.as_str()),
-                "Unbekannter Playlist-Typ."
+                "Unknown playlist type."
             );
             if let Some(category) = &playlist.category {
                 input::name(category, 40)?;
@@ -88,22 +88,22 @@ impl PlaylistFile {
             total = total
                 .checked_add(playlist.items.len())
                 .and_then(|n| n.checked_add(playlist.excluded.len()))
-                .ok_or_else(|| anyhow::anyhow!("Die Playlist-Datei ist zu groß."))?;
+                .ok_or_else(|| anyhow::anyhow!("The playlist file is too large."))?;
             ensure!(
                 total <= MAX_ITEMS,
-                "Die Datei enthält mehr als {MAX_ITEMS} Titeleinträge."
+                "The file contains more than {MAX_ITEMS} track entries."
             );
             let mut seen = HashSet::new();
             for track in &playlist.items {
                 strict_id(&track.id)?;
                 ensure!(
                     seen.insert(&track.id),
-                    "Doppelte Titel-ID innerhalb einer Playlist."
+                    "The playlist contains a duplicate track ID."
                 );
                 if !track.title.is_empty() {
                     input::name(&track.title, 512)?;
                 }
-                ensure!(track.duration <= MAX_DURATION, "Ungültige Titeldauer.");
+                ensure!(track.duration <= MAX_DURATION, "Invalid track duration.");
                 if let Some(category) = &track.category {
                     input::name(category, 40)?;
                 }
@@ -111,7 +111,7 @@ impl PlaylistFile {
             seen.clear();
             for id in &playlist.excluded {
                 strict_id(id)?;
-                ensure!(seen.insert(id), "Doppelte ausgeschlossene Titel-ID.");
+                ensure!(seen.insert(id), "Duplicate excluded track ID.");
             }
         }
         Ok(())
@@ -126,35 +126,35 @@ fn extension(path: &Path) -> Result<String> {
         .to_ascii_lowercase();
     ensure!(
         ["json", "m3u", "m3u8"].contains(&extension.as_str()),
-        "Bitte eine .json- oder .m3u8-Datei auswählen."
+        "Select a .json or .m3u8 file."
     );
     Ok(extension)
 }
 
 pub fn read(path: &Path) -> Result<PlaylistFile> {
     let extension = extension(path)?;
-    let file = File::open(path).context("Die Playlist-Datei konnte nicht geöffnet werden.")?;
+    let file = File::open(path).context("Could not open the playlist file.")?;
     ensure!(
         file.metadata()?.len() <= MAX_BYTES as u64,
-        "Die Playlist-Datei darf höchstens 8 MiB groß sein."
+        "Playlist files must be 8 MiB or smaller."
     );
     let mut bytes = Vec::new();
     file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() <= MAX_BYTES,
-        "Die Playlist-Datei darf höchstens 8 MiB groß sein."
+        "Playlist files must be 8 MiB or smaller."
     );
     let text = std::str::from_utf8(&bytes)
-        .context("Die Playlist muss UTF-8-kodiert sein.")?
+        .context("The playlist must use UTF-8.")?
         .trim_start_matches('\u{feff}');
     let result = if extension == "json" {
-        serde_json::from_str(text).context("Die JSON-Playlist ist ungültig.")?
+        serde_json::from_str(text).context("Invalid playlist JSON.")?
     } else {
         parse_m3u(
             text,
             path.file_stem()
                 .and_then(|n| n.to_str())
-                .unwrap_or("Importierte Playlist"),
+                .unwrap_or("Imported playlist"),
         )?
     };
     result.validate()?;
@@ -168,23 +168,23 @@ fn parse_m3u(text: &str, fallback: &str) -> Result<PlaylistFile> {
         .take(60)
         .collect();
     if name.trim().is_empty() {
-        name = "Importierte Playlist".into();
+        name = "Imported playlist".into();
     }
     let mut items = Vec::new();
     let mut pending = (String::new(), 0);
     let mut seen = HashSet::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
-        ensure!(line.len() <= 4096, "Eine M3U-Zeile ist zu lang.");
+        ensure!(line.len() <= 4096, "An M3U line is too long.");
         if let Some(value) = line.strip_prefix("#PLAYLIST:") {
             name = input::name(value, 60)?;
         } else if let Some(value) = line.strip_prefix("#EXTINF:") {
             let (duration, title) = value
                 .split_once(',')
-                .context("Ungültige M3U-Titelangabe.")?;
-            let duration: f64 = duration.parse().context("Ungültige M3U-Titeldauer.")?;
+                .context("Invalid M3U track entry.")?;
+            let duration: f64 = duration.parse().context("Invalid M3U track duration.")?;
             ensure!(
                 duration.is_finite() && duration >= -1.0 && duration <= MAX_DURATION as f64,
-                "Ungültige M3U-Titeldauer."
+                "Invalid M3U track duration."
             );
             pending = (title.trim().into(), duration.max(0.0) as u64);
         } else if !line.starts_with('#') {
@@ -194,7 +194,7 @@ fn parse_m3u(text: &str, fallback: &str) -> Result<PlaylistFile> {
                 let url = url::Url::parse(line)?;
                 ensure!(
                     url.username().is_empty() && url.password().is_none() && url.port().is_none(),
-                    "Die M3U darf nur öffentliche YouTube-Links enthalten."
+                    "M3U files can only contain public YouTube links."
                 );
             }
             let id = input::video_id(line)?;
@@ -206,7 +206,7 @@ fn parse_m3u(text: &str, fallback: &str) -> Result<PlaylistFile> {
                     duration,
                     category: None,
                 });
-                ensure!(items.len() <= MAX_ITEMS, "Die M3U enthält zu viele Titel.");
+                ensure!(items.len() <= MAX_ITEMS, "The M3U file contains too many tracks.");
             }
         }
     }
@@ -308,7 +308,7 @@ pub fn write(path: &Path, file: &PlaylistFile) -> Result<usize> {
     } else {
         ensure!(
             file.playlists.len() == 1,
-            "M3U8 speichert eine einzelne Playlist. Für alle Playlists bitte JSON verwenden."
+            "M3U8 stores one playlist. Use JSON to export all playlists."
         );
         let playlist = &file.playlists[0];
         let mut text = format!("#EXTM3U\n#PLAYLIST:{}\n", playlist.name);
@@ -326,7 +326,7 @@ pub fn write(path: &Path, file: &PlaylistFile) -> Result<usize> {
     };
     ensure!(
         bytes.len() <= MAX_BYTES,
-        "Die Playlist-Datei überschreitet 8 MiB."
+        "The playlist file exceeds 8 MiB."
     );
     let parent = path
         .parent()
@@ -338,11 +338,11 @@ pub fn write(path: &Path, file: &PlaylistFile) -> Result<usize> {
         .write(true)
         .create_new(true)
         .open(&temporary)
-        .context("Die Playlist-Datei konnte nicht geschrieben werden.")?;
+        .context("Could not write the playlist file.")?;
     output.write_all(&bytes)?;
     output.sync_all()?;
     drop(output);
-    fs::rename(&temporary, path).context("Die Playlist-Datei konnte nicht ersetzt werden.")?;
+    fs::rename(&temporary, path).context("Could not replace the playlist file.")?;
     Ok(file.playlists.len())
 }
 
@@ -434,15 +434,15 @@ mod tests {
             format: "still-playlists".into(),
             version: 1,
             playlists: vec![PortablePlaylist {
-                name: "Nacht".into(),
+                name: "Night".into(),
                 kind: "manual".into(),
                 category: None,
                 items: vec![
                     PortableTrack {
                         id: "zXGb3k-A1Vo".into(),
-                        title: "Nachtmusik".into(),
+                        title: "Night music".into(),
                         duration: 150,
-                        category: Some("Eigener Stil".into()),
+                        category: Some("Custom style".into()),
                     },
                     PortableTrack {
                         id: "3uCqB75sO6M".into(),
@@ -481,7 +481,7 @@ mod tests {
         let exported = from_library(&library, None).unwrap();
         assert_eq!(
             exported.playlists[0].items[0].category.as_deref(),
-            Some("Eigener Stil")
+            Some("Custom style")
         );
         drop(store);
         assert_eq!(
@@ -502,7 +502,7 @@ mod tests {
         assert!(store.import_playlists(&sample()).is_err());
         let library = store.library(false, Path::new(".")).unwrap();
         assert!(library.playlists.is_empty() && library.videos.is_empty());
-        assert!(!library.categories.iter().any(|c| c.name == "Eigener Stil"));
+        assert!(!library.categories.iter().any(|c| c.name == "Custom style"));
     }
 
     #[test]
@@ -520,7 +520,7 @@ mod tests {
                 "seed-3",
                 &[Metadata {
                     id: "zXGb3k-A1Vo".into(),
-                    title: "Frisch".into(),
+                    title: "Fresh".into(),
                     upload: Default::default(),
                     duration: 250,
                     live_status: "none".into(),
@@ -530,7 +530,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             store.library(false, Path::new(".")).unwrap().videos[0].title,
-            "Frisch"
+            "Fresh"
         );
         store
             .connection
@@ -552,7 +552,7 @@ mod tests {
     fn smart_rule_and_exclusions_roundtrip_and_files_reject_unsafe_inputs() {
         let mut file = sample();
         file.playlists[0].kind = "smart".into();
-        file.playlists[0].category = Some("Eigener Stil".into());
+        file.playlists[0].category = Some("Custom style".into());
         file.playlists[0].excluded = vec!["3uCqB75sO6M".into()];
         let mut store = Store::open(Path::new(":memory:")).unwrap();
         store.import_playlists(&file).unwrap();
@@ -585,7 +585,7 @@ mod tests {
         let path = directory.path().join("nacht.m3u8");
         write(&path, &sample()).unwrap();
         let file = read(&path).unwrap();
-        assert_eq!(file.playlists[0].name, "Nacht");
+        assert_eq!(file.playlists[0].name, "Night");
         assert_eq!(
             file.playlists[0]
                 .items

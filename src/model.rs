@@ -1,5 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+pub(crate) fn count_label(count: u64, noun: &str) -> String {
+    let suffix = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{suffix}")
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Category {
     pub id: String,
@@ -107,10 +112,10 @@ impl LibraryView {
 
     pub fn placeholder(&self) -> &'static str {
         match self {
-            Self::Channel(_) => "Titel in diesem Kanal suchen",
-            Self::Channels => "Titel und Kanäle suchen",
-            Self::Singles => "Einzelvideos suchen",
-            Self::Radio => "Radiosender suchen",
+            Self::Channel(_) => "Search this channel",
+            Self::Channels => "Search tracks and channels",
+            Self::Singles => "Search individual videos",
+            Self::Radio => "Search radio stations",
         }
     }
 }

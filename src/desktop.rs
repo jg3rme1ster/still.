@@ -76,15 +76,15 @@ impl Desktop {
     pub fn attach(main_hwnd: isize, compact: bool, events: Sender<DesktopEvent>) -> Result<Self> {
         let main = HWND(main_hwnd as *mut std::ffi::c_void);
         if !unsafe { IsWindow(Some(main)) }.as_bool() {
-            bail!("Das native Anwendungsfenster ist nicht verfügbar.");
+            bail!("The application window is unavailable.");
         }
         NativeTrayMenu::prepare();
-        let open = MenuItem::with_id("still-compact", "Kompakte App öffnen", true, None);
-        let full = MenuItem::with_id("still-full", "Vollständige Oberfläche", true, None);
-        let play = MenuItem::with_id("still-play", "Wiedergabe / Pause", true, None);
-        let previous = MenuItem::with_id("still-previous", "Vorheriger Titel", true, None);
-        let next = MenuItem::with_id("still-next", "Nächster Titel", true, None);
-        let quit = MenuItem::with_id("still-quit", "still. beenden", true, None);
+        let open = MenuItem::with_id("still-compact", "Open compact player", true, None);
+        let full = MenuItem::with_id("still-full", "Open full window", true, None);
+        let play = MenuItem::with_id("still-play", "Play / pause", true, None);
+        let previous = MenuItem::with_id("still-previous", "Previous track", true, None);
+        let next = MenuItem::with_id("still-next", "Next track", true, None);
+        let quit = MenuItem::with_id("still-quit", "Quit still.", true, None);
         let separator = PredefinedMenuItem::separator();
         let end = PredefinedMenuItem::separator();
         let menu = Menu::with_items(&[
@@ -98,7 +98,7 @@ impl Desktop {
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .build()
-            .context("Das Tray-Symbol konnte nicht erstellt werden.")?;
+            .context("Could not create the tray icon.")?;
         let tray_menu = NativeTrayMenu::attach(HWND(tray.window_handle()));
         // STATIC is a built-in class. SS_BLACKRECT (0x4) provides a dark empty
         // surface until mpv creates its own child inside this dedicated host.
@@ -118,7 +118,7 @@ impl Desktop {
                 None,
             )
         }
-        .context("Die native Videofläche konnte nicht erstellt werden.")?;
+        .context("Could not create the video surface.")?;
         unsafe {
             // GPUI keeps its standard client-area calculation; its custom
             // titlebar path adds resize insets even to fixed-size windows.
@@ -251,7 +251,7 @@ impl Desktop {
         show_seek: bool,
     ) -> Result<()> {
         if !frame.iter().chain(&clip).all(|value| value.is_finite()) {
-            bail!("Die Videofläche hat ungültige Abmessungen.");
+            bail!("The video surface has invalid dimensions.");
         }
         let [x, y, width, height] = frame;
         let scale = unsafe { GetDpiForWindow(self.main) }.max(96) as f64 / 96.0;
@@ -632,7 +632,7 @@ fn set_video_region(
     unsafe {
         let region = CreateRectRgn(left, top, right, bottom);
         if region.is_invalid() {
-            bail!("Der Videoausschnitt konnte nicht erstellt werden.");
+            bail!("Could not create the video region.");
         }
         // Only these two discs expose the GPUI surface below the mpv window.
         // Windows uses the same region for painting and mouse hit testing.
@@ -645,13 +645,13 @@ fn set_video_region(
             }
             if !cut {
                 let _ = DeleteObject(HGDIOBJ(region.0));
-                bail!("Die Spulflächen konnten nicht eingeblendet werden.");
+                bail!("Could not show the seek controls.");
             }
         }
         // Windows takes ownership only after a successful SetWindowRgn.
         if SetWindowRgn(hwnd, Some(region), true) == 0 {
             let _ = DeleteObject(HGDIOBJ(region.0));
-            bail!("Der Videoausschnitt konnte nicht gesetzt werden.");
+            bail!("Could not set the video region.");
         }
     }
     Ok(())

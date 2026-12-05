@@ -55,7 +55,7 @@ impl YouTube {
             // Never expose reqwest's URL-bearing errors: the query contains the key.
             let response=self.client.get(format!("{}/{resource}", self.endpoint))
                 .query(query).query(&[("key",&self.key)]).send().await
-                .map_err(|_|anyhow!("YouTube ist nicht erreichbar. Prüfe die Internetverbindung und versuche es erneut."))?;
+                .map_err(|_|anyhow!("Could not reach YouTube. Check your connection and try again."))?;
             let status = response.status();
             if (status.is_server_error() || status.as_u16() == 429) && attempt < 2 {
                 tokio::time::sleep(Duration::from_millis(500 * (attempt + 1))).await;
@@ -64,13 +64,13 @@ impl YouTube {
             let value: Value = response
                 .json()
                 .await
-                .map_err(|_| anyhow!("YouTube hat keine lesbare API-Antwort geliefert."))?;
+                .map_err(|_| anyhow!("YouTube returned an unreadable API response."))?;
             if !status.is_success() {
                 bail!("{}", api_error(status.as_u16(), &value));
             }
             return Ok(value);
         }
-        bail!("Die YouTube-Anfrage konnte nicht abgeschlossen werden.")
+        bail!("Could not complete the YouTube request.")
     }
 
     pub async fn resolve(&self, url: &str, known_id: Option<&str>) -> Result<ResolvedChannel> {
@@ -98,7 +98,7 @@ impl YouTube {
         let item = data["items"]
             .as_array()
             .and_then(|a| a.first())
-            .ok_or_else(|| anyhow!("Dieser Kanal wurde von YouTube nicht gefunden."))?;
+            .ok_or_else(|| anyhow!("YouTube could not find this channel."))?;
         let channel = ResolvedChannel {
             id: item["id"].as_str().unwrap_or_default().into(),
             title: item["snippet"]["title"].as_str().unwrap_or_default().into(),
@@ -108,7 +108,7 @@ impl YouTube {
                 .into(),
         };
         if !input::channel_id(&channel.id) || channel.uploads.is_empty() {
-            bail!("Der Kanal hat keine abrufbare Upload-Liste.");
+            bail!("This channel has no accessible uploads playlist.");
         }
         Ok(channel)
     }
@@ -142,7 +142,7 @@ impl YouTube {
             return Ok(vec![]);
         }
         if ids.len() > 50 {
-            bail!("Zu viele Video-IDs in einer Anfrage.");
+            bail!("Too many video IDs in one request.");
         }
         let data = self
             .get(
@@ -213,11 +213,11 @@ fn parse_videos(data: &Value) -> Vec<Metadata> {
 
 fn api_error(status: u16, data: &Value) -> String {
     match data["error"]["errors"][0]["reason"].as_str().unwrap_or("") {
-        "quotaExceeded" | "dailyLimitExceeded" => "Das tägliche YouTube-API-Kontingent ist aufgebraucht. Bereits gespeicherte Videos bleiben abspielbar.".into(),
-        "keyInvalid" | "accessNotConfigured" | "ipRefererBlocked" => "Prüfe den API-Schlüssel, die aktivierte YouTube Data API v3 und die Einschränkungen des Schlüssels.".into(),
-        "playlistNotFound" | "channelNotFound" => "Dieser Kanal oder seine Upload-Liste ist nicht mehr verfügbar.".into(),
-        _ if status==400 || status==401 || status==403 => "YouTube hat den Zugriff abgelehnt. Prüfe den API-Schlüssel und seine Berechtigungen.".into(),
-        _ => format!("YouTube-Anfrage fehlgeschlagen (HTTP {status})."),
+        "quotaExceeded" | "dailyLimitExceeded" => "The daily YouTube API quota has been reached. Saved videos can still be played.".into(),
+        "keyInvalid" | "accessNotConfigured" | "ipRefererBlocked" => "Check the API key, its restrictions, and whether YouTube Data API v3 is enabled.".into(),
+        "playlistNotFound" | "channelNotFound" => "This channel or its uploads playlist is no longer available.".into(),
+        _ if status==400 || status==401 || status==403 => "YouTube denied access. Check the API key and its permissions.".into(),
+        _ => format!("YouTube request failed (HTTP {status})."),
     }
 }
 
@@ -276,7 +276,7 @@ mod tests {
     fn error_messages_never_echo_remote_response_or_key() {
         let value = serde_json::json!({"error":{"message":"SECRET_API_KEY","errors":[{"reason":"quotaExceeded"}]}});
         let message = api_error(403, &value);
-        assert!(message.contains("Kontingent"));
+        assert!(message.contains("quota"));
         assert!(!message.contains("SECRET"));
     }
 }

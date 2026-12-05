@@ -29,7 +29,7 @@ mod yt_dlp;
 pub fn run() {
     if let Err(error) = start() {
         rfd::MessageDialog::new()
-            .set_title("still. konnte nicht starten")
+            .set_title("still. could not start")
             .set_description(format!("{error:#}"))
             .set_level(rfd::MessageLevel::Error)
             .show();

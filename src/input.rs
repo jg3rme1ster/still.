@@ -25,7 +25,7 @@ pub fn identifier(prefix: &str) -> String {
 pub fn name(value: &str, limit: usize) -> Result<String> {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > limit || value.chars().any(char::is_control) {
-        bail!("Bitte einen Namen mit 1 bis {limit} Zeichen eingeben.");
+        bail!("Enter a name between 1 and {limit} characters long.");
     }
     Ok(value.into())
 }
@@ -51,7 +51,7 @@ pub fn channel_url(value: &str) -> Result<String> {
         || url.password().is_some()
         || url.port().is_some()
     {
-        bail!("Bitte einen YouTube-Kanal als @Handle oder youtube.com/@Handle eingeben.");
+        bail!("Enter a YouTube channel as @handle or youtube.com/@handle.");
     }
     let decoded = percent_encoding::percent_decode_str(url.path()).decode_utf8()?;
     let path: Vec<&str> = decoded.trim_matches('/').split('/').collect();
@@ -65,7 +65,7 @@ pub fn channel_url(value: &str) -> Result<String> {
                 .chars()
                 .all(|c| c.is_alphanumeric() || "_.-".contains(c))
         {
-            bail!("Der Kanal-Handle ist ungültig.");
+            bail!("This channel handle is invalid.");
         }
         return Ok(format!("https://www.youtube.com/@{handle}"));
     }
@@ -77,7 +77,7 @@ pub fn channel_url(value: &str) -> Result<String> {
     {
         return Ok(format!("https://www.youtube.com/channel/{}", path[1]));
     }
-    bail!("Dieser Link ist kein Kanal. Verwende einen @Handle oder /channel/UC… .")
+    bail!("This link does not point to a channel. Enter an @handle or a /channel/UC… link.")
 }
 
 pub fn channel_id(value: &str) -> bool {
@@ -98,13 +98,13 @@ pub fn video_id(value: &str) -> Result<String> {
         value.to_string()
     } else {
         let url = Url::parse(value)
-            .map_err(|_| anyhow::anyhow!("Bitte einen YouTube-Videolink eingeben."))?;
+            .map_err(|_| anyhow::anyhow!("Enter a YouTube video link."))?;
         if url.scheme() != "https"
             || !url.username().is_empty()
             || url.password().is_some()
             || url.port().is_some()
         {
-            bail!("Bitte einen HTTPS-YouTube-Link verwenden.");
+            bail!("Use an HTTPS YouTube link.");
         }
         match url.host_str() {
             Some("youtu.be" | "www.youtu.be") => url.path().trim_matches('/').to_string(),
@@ -123,7 +123,7 @@ pub fn video_id(value: &str) -> Result<String> {
                         .to_string()
                 }
             }
-            _ => bail!("Bitte einen YouTube-Videolink verwenden."),
+            _ => bail!("Use a YouTube video link."),
         }
     };
     if id.len() != 11
@@ -131,7 +131,7 @@ pub fn video_id(value: &str) -> Result<String> {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
     {
-        bail!("Die Video-ID ist ungültig.");
+        bail!("Invalid video ID.");
     }
     Ok(id)
 }

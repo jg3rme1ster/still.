@@ -64,10 +64,10 @@ impl YtDlp {
             command.arg("--").arg(format!("{url}/{tab}"));
             let output = stream_lines(command, cancel, |line| {
                 let value: Value = serde_json::from_str(line)
-                    .map_err(|_| anyhow!("yt-dlp hat unlesbare Metadaten geliefert."))?;
+                    .map_err(|_| anyhow!("yt-dlp returned unreadable metadata."))?;
                 if let Some(entry) = parse_entry(&value)? {
                     if identity.as_ref().is_some_and(|id| id != &entry.channel_id) {
-                        bail!("Die Kanalliste enthält widersprüchliche Kanal-IDs.");
+                        bail!("The channel list contains conflicting channel IDs.");
                     }
                     identity = Some(entry.channel_id.clone());
                     if seen.insert(entry.video.id.clone()) {
@@ -88,7 +88,7 @@ impl YtDlp {
 
     pub fn single(&self, id: &str, cancel: &AtomicBool) -> Result<Metadata> {
         self.lookup_single(id, cancel)?
-            .ok_or_else(|| anyhow!("Das Video ist nicht mehr öffentlich verfügbar."))
+            .ok_or_else(|| anyhow!("This video is no longer public."))
     }
 
     pub fn lookup_single(&self, id: &str, cancel: &AtomicBool) -> Result<Option<Metadata>> {
@@ -123,7 +123,7 @@ impl YtDlp {
         }
         metadata
             .map(Some)
-            .ok_or_else(|| anyhow!("YouTube hat keine Videodaten geliefert."))
+            .ok_or_else(|| anyhow!("YouTube returned no video details."))
     }
 
     fn command(&self) -> Command {
@@ -174,7 +174,7 @@ fn parse_entry(value: &Value) -> Result<Option<Entry>> {
         .as_str()
         .or_else(|| value["channel_id"].as_str())
         .filter(|id| input::channel_id(id))
-        .ok_or_else(|| anyhow!("yt-dlp hat keine gültige Kanal-ID geliefert."))?;
+        .ok_or_else(|| anyhow!("yt-dlp did not return a valid channel ID."))?;
     let channel_title = value["playlist_channel"]
         .as_str()
         .or_else(|| value["channel"].as_str())
@@ -232,14 +232,14 @@ fn extractor_error(error: &str) -> &'static str {
         || error.contains("429")
         || error.contains("too many requests")
     {
-        "YouTube verlangt eine Anmeldung oder begrenzt den Abruf. Versuche es später oder wähle die optionale API-Indexierung."
+        "YouTube requires sign-in or is limiting requests. Try again later or select API indexing."
     } else if error.contains("not available")
         || error.contains("does not exist")
         || error.contains("404")
     {
-        "Der Kanal oder seine öffentliche Videoliste ist nicht verfügbar."
+        "The channel or its public video list is unavailable."
     } else {
-        "yt-dlp konnte den Kanal nicht vollständig lesen. Prüfe die Verbindung; bereits importierte Videos bleiben erhalten."
+        "yt-dlp could not read the entire channel. Check your connection. Imported videos are still available."
     }
 }
 
@@ -259,7 +259,7 @@ impl ProcessJob {
         use windows_sys::Win32::System::JobObjects::*;
         let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if handle.is_null() {
-            bail!("Die Prozessverwaltung für yt-dlp konnte nicht eingerichtet werden.");
+            bail!("Could not initialize the yt-dlp process manager.");
         }
         let job = Self(handle);
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -275,7 +275,7 @@ impl ProcessJob {
         if configured == 0
             || unsafe { AssignProcessToJobObject(handle, child.as_raw_handle()) } == 0
         {
-            bail!("Die Prozessverwaltung für yt-dlp konnte nicht eingerichtet werden.");
+            bail!("Could not initialize the yt-dlp process manager.");
         }
         Ok(job)
     }
@@ -331,7 +331,7 @@ fn stream_lines(
     }
     let mut child = ChildGuard {
         process: command.spawn().map_err(|_| anyhow!(
-            "yt-dlp konnte nicht gestartet werden. Prüfe, ob die mitgelieferte yt-dlp.exe vorhanden ist."))?,
+            "Could not start yt-dlp. Check that yt-dlp.exe is in the lib folder."))?,
         #[cfg(windows)] job: None,
     };
     #[cfg(windows)]
@@ -342,12 +342,12 @@ fn stream_lines(
         .process
         .stdout
         .take()
-        .ok_or_else(|| anyhow!("yt-dlp-Ausgabe fehlt."))?;
+        .ok_or_else(|| anyhow!("The yt-dlp output stream is missing."))?;
     let stderr = child
         .process
         .stderr
         .take()
-        .ok_or_else(|| anyhow!("yt-dlp-Fehlerausgabe fehlt."))?;
+        .ok_or_else(|| anyhow!("The yt-dlp error stream is missing."))?;
     let (sender, receiver) = mpsc::sync_channel(8);
     let reader = thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
@@ -379,7 +379,7 @@ fn stream_lines(
             }
             if last_output.elapsed() > Duration::from_secs(60) {
                 bail!(
-                    "yt-dlp hat seit einer Minute keine Daten geliefert. Der Abruf wurde beendet; gespeicherte Videos bleiben erhalten."
+                    "yt-dlp stopped sending data for one minute. Indexing stopped. Saved videos are still available."
                 );
             }
             if disconnected {
@@ -392,7 +392,7 @@ fn stream_lines(
                             receive(&line)?;
                         }
                     }
-                    Ok(Err(_)) => bail!("Die yt-dlp-Ausgabe konnte nicht gelesen werden."),
+                    Ok(Err(_)) => bail!("Could not read the yt-dlp output."),
                     Err(mpsc::RecvTimeoutError::Disconnected) => disconnected = true,
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
@@ -584,10 +584,10 @@ mod tests {
         assert_eq!(saved, 2);
         assert!(cancelled_at.unwrap().elapsed() < Duration::from_secs(5));
         println!(
-            "yt-dlp: {} Uploads und {} LoFi-Girl-Einträge einschließlich Live, ohne Schlüssel/Cookies.",
+            "yt-dlp: {} uploads and {} Lofi Girl entries including live streams, without API keys or cookies.",
             uploads.len(),
             live.len()
         );
-        println!("Echter yt-dlp-Prozessbaum nach zwei Einträgen sauber abgebrochen.");
+        println!("Canceled the yt-dlp process and its children after two entries.");
     }
 }

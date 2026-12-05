@@ -9,7 +9,7 @@ use crate::{
     app::AppState,
     model::{
         Channel, ChannelVideoSort, Library, LibraryMark, LibraryNavigation, LibraryView, Mutation,
-        Settings, Video,
+        Settings, Video, count_label,
     },
 };
 use anyhow::Result;
@@ -327,7 +327,7 @@ impl RadioApp {
             return;
         }
         if self.work.send(work).is_err() {
-            self.notice("Die Bibliothek ist nicht erreichbar.", true);
+            self.notice("The library is unavailable.", true);
         }
     }
     fn save_settings(&mut self) {
@@ -457,7 +457,7 @@ impl RadioApp {
             self.quitting = false;
             self.install_on_quit = false;
             self.notice(
-                "Änderungen konnten nicht abschließend gespeichert werden.",
+                "Some changes could not be saved.",
                 true,
             );
         }
@@ -514,7 +514,7 @@ impl RadioApp {
             self.history.clear();
             self.play(video, false);
         } else {
-            self.notice("Keine abspielbaren Titel", false);
+            self.notice("No playable tracks", false);
         }
     }
     fn next(&mut self) {
@@ -629,8 +629,8 @@ impl RadioApp {
     }
     fn open_dialog(&mut self, dialog: Dialog, value: String, cx: &mut Context<Self>) {
         let placeholder = match &dialog {
-            Dialog::SaveLink => "YouTube-Videolink",
-            Dialog::Channel => "YouTube-Kanallink",
+            Dialog::SaveLink => "YouTube video link",
+            Dialog::Channel => "YouTube channel link",
             _ => "Name",
         };
         self.name_input.update(cx, |input, cx| {
@@ -794,8 +794,8 @@ impl RadioApp {
                     }
                 }
                 Action::DeletePlaylist(id) => self.dialog = Some(Dialog::Confirm {
-                    title: "Playlist entfernen?".into(),
-                    message: "Die Titel bleiben in deiner Bibliothek.".into(),
+                    title: "Remove playlist?".into(),
+                    message: "The tracks will stay in your library.".into(),
                     action: Mutation::DeletePlaylist { id },
                 }),
                 Action::FillPlaylist => {
@@ -812,8 +812,8 @@ impl RadioApp {
                     self.mutate(Mutation::PlaylistItem { playlist_id, video_id, action }),
                 Action::EditVideo(id) => self.dialog = Some(Dialog::Video(id)),
                 Action::RemoveVideo(video_id) => self.dialog = Some(Dialog::Confirm {
-                    title: "Titel entfernen?".into(),
-                    message: "Der Titel wird ausgeblendet. Über „Entfernte anzeigen“ kannst du ihn wiederherstellen.".into(),
+                    title: "Remove track?".into(),
+                    message: "You can restore this track under “Show removed”.".into(),
                     action: Mutation::RemoveVideo { video_id },
                 }),
                 Action::RestoreVideo(id) => { self.send(Work::Restore(id)); self.dialog = None; }
@@ -823,8 +823,8 @@ impl RadioApp {
                 Action::ManageChannel(id) => self.dialog = Some(Dialog::ChannelActions(id)),
                 Action::ToggleChannel(id) => self.send(Work::ChannelEnabled(id)),
                 Action::RemoveChannel(id) => self.dialog = Some(Dialog::Confirm {
-                    title: "Kanal entfernen?".into(),
-                    message: "Die Kanaltitel werden entfernt. Einzeln gespeicherte und importierte Videos bleiben erhalten.".into(),
+                    title: "Remove channel?".into(),
+                    message: "This removes the channel’s tracks. Videos you saved individually or imported will stay in your library.".into(),
                     action: Mutation::RemoveChannel { id },
                 }),
                 Action::Index(id) => { self.state.start_index(id, false)?; self.dialog = None; }
@@ -847,7 +847,7 @@ impl RadioApp {
                 }
                 Action::SaveDialog | Action::PlayLink => {
                     let value = self.name_input.read(cx).value().trim().to_owned();
-                    if value.is_empty() { anyhow::bail!("Bitte einen Wert eingeben."); }
+                    if value.is_empty() { anyhow::bail!("Enter a value."); }
                     let adding_channel = matches!(self.dialog, Some(Dialog::Channel));
                     match self.dialog.clone() {
                         Some(Dialog::Playlist(Some(id), _)) => self.send(Work::RenamePlaylist(id, value)),
@@ -994,7 +994,7 @@ impl RadioApp {
                         self.quitting = false;
                         self.install_on_quit = false;
                         self.notice(
-                            format!("Speichern vor dem Beenden fehlgeschlagen: {error}"),
+                            format!("Could not save changes before quitting: {error}"),
                             true,
                         );
                     } else if self.quitting {
@@ -1002,7 +1002,7 @@ impl RadioApp {
                             if let Err(error) = self.updates.launch() {
                                 self.quitting = false;
                                 self.install_on_quit = false;
-                                self.notice(format!("Update konnte nicht starten: {error}"), true);
+                                self.notice(format!("Could not start the update: {error}"), true);
                                 cx.notify();
                                 return;
                             }
@@ -1029,7 +1029,7 @@ impl RadioApp {
             match &self.updates.status {
                 UpdateStatus::Available(package) => {
                     self.notice(
-                        format!("still. {} ist unter Optionen verfügbar.", package.version),
+                        format!("still. {} is available in Settings.", package.version),
                         false,
                     );
                 }
@@ -1138,12 +1138,12 @@ impl RadioApp {
             let message = if let Some(error) = progress.errors.first() {
                 error.clone()
             } else if progress.cancelled {
-                "Abgleich abgebrochen".into()
+                "Indexing canceled".into()
             } else {
                 match progress.saved_videos {
-                    0 => "Keine neuen Titel".into(),
-                    1 => "1 neuer Titel".into(),
-                    count => format!("{count} neue Titel"),
+                    0 => "No new tracks".into(),
+                    1 => "1 new track".into(),
+                    count => format!("{count} new tracks"),
                 }
             };
             self.notice(message, !progress.errors.is_empty());
@@ -1299,15 +1299,15 @@ impl Render for RadioApp {
                             .child(self.icon_button(
                                 "expand",
                                 if self.desktop.borrow().compact() {
-                                    "Vollansicht"
+                                    "Full view"
                                 } else {
-                                    "Kompakt"
+                                    "Compact"
                                 },
                                 Action::Mode,
                                 false,
                                 cx,
                             ))
-                            .child(self.icon_button("hide", "Ins Tray", Action::Hide, false, cx)),
+                            .child(self.icon_button("hide", "Hide to tray", Action::Hide, false, cx)),
                     ),
             )
             .child(div().flex_1().min_h_0().child(body));
@@ -1332,14 +1332,14 @@ impl Render for RadioApp {
                             .child(div().truncate().text_size(px(11.)).child(progress.channel))
                             .child(div().text_size(px(10.)).text_color(rgb(p.muted)).child(
                                 format!(
-                                    "{}/{} Kanäle · {} neu",
+                                    "{}/{} · {} new",
                                     progress.finished_channels,
-                                    progress.total_channels,
+                                    count_label(progress.total_channels as u64, "channel"),
                                     progress.saved_videos
                                 ),
                             )),
                     )
-                    .child(self.button("Abbrechen", Action::CancelIndex, false, cx)),
+                    .child(self.button("Cancel", Action::CancelIndex, false, cx)),
             );
         }
         if compact {
@@ -1377,7 +1377,7 @@ impl Render for RadioApp {
                     .occlude()
                     .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child("Änderungen werden gespeichert …"),
+                    .child("Saving changes…"),
             );
         }
         root
@@ -1684,9 +1684,9 @@ impl RadioApp {
         };
         for (page, name, label) in [
             (Page::Player, "radio", "Player"),
-            (Page::Library, "library", "Bibliothek"),
+            (Page::Library, "library", "Library"),
             (Page::Playlists, "playlist", "Playlists"),
-            (Page::Settings, "settings", "Optionen"),
+            (Page::Settings, "settings", "Settings"),
         ] {
             let active = self.page == page;
             let mut button =
@@ -1776,9 +1776,9 @@ impl RadioApp {
         self.icon_button(
             "star",
             if channel.favorite {
-                "Kanal aus Favoriten nehmen"
+                "Remove channel from favorites"
             } else {
-                "Kanal als Favorit markieren"
+                "Favorite channel"
             },
             Action::FavoriteChannel(channel.id.clone()),
             channel.favorite,
@@ -1861,7 +1861,7 @@ impl RadioApp {
                                     .mt_1()
                                     .text_size(px(11.))
                                     .text_color(rgb(p.muted))
-                                    .child(format!("{} Titel", channel.video_count)),
+                                    .child(count_label(channel.video_count, "track")),
                             ),
                     ),
             )
@@ -1869,14 +1869,14 @@ impl RadioApp {
             .when(management, |row| {
                 row.child(self.icon_button(
                     "refresh",
-                    "Kanal indexieren",
+                    "Refresh channel",
                     Action::Index(Some(channel.id.clone())),
                     false,
                     cx,
                 ))
                 .child(self.icon_button(
                     "trash",
-                    "Kanal entfernen",
+                    "Remove channel",
                     Action::RemoveChannel(channel.id.clone()),
                     false,
                     cx,
@@ -1885,7 +1885,7 @@ impl RadioApp {
             .when(!management, |row| {
                 row.child(self.icon_button(
                     "more",
-                    "Kanal verwalten",
+                    "Manage channel",
                     Action::ManageChannel(channel.id.clone()),
                     false,
                     cx,
@@ -1922,7 +1922,7 @@ impl RadioApp {
                     .pb_2()
                     .text_size(px(if self.effective_compact { 15. } else { 25. }))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Warteschlange"),
+                    .child("Queue"),
             );
         if tracks.is_empty() {
             return panel
@@ -1930,7 +1930,7 @@ impl RadioApp {
                     div()
                         .text_size(px(12.))
                         .text_color(rgb(p.muted))
-                        .child("Keine weiteren Titel"),
+                        .child("No more tracks"),
                 )
                 .into_any_element();
         }
@@ -2052,7 +2052,7 @@ impl RadioApp {
             .current
             .as_ref()
             .map(|v| v.title.clone())
-            .unwrap_or_else(|| "Kein Titel ausgewählt".into());
+            .unwrap_or_else(|| "No track selected".into());
         let channel = self
             .current
             .as_ref()
@@ -2063,8 +2063,8 @@ impl RadioApp {
         let show_seek =
             self.stage_hovered && self.can_seek() && self.dialog.is_none() && self.notice.is_none();
         let status = match self.playback.state {
-            PlaybackState::Loading => Some("Verbindet …"),
-            PlaybackState::Error => Some("Nicht verfügbar"),
+            PlaybackState::Loading => Some("Connecting…"),
+            PlaybackState::Error => Some("Unavailable"),
             _ => None,
         };
         let mut stage = div()
@@ -2211,7 +2211,7 @@ impl RadioApp {
                         div()
                             .text_size(px(11.))
                             .text_color(rgb(p.muted))
-                            .child("JETZT LÄUFT"),
+                            .child("NOW PLAYING"),
                     )
                     .child(
                         div()
@@ -2221,7 +2221,7 @@ impl RadioApp {
                             .when_some(self.current.as_ref(), |links, video| {
                                 links.child(self.icon_button(
                                     "share",
-                                    "Auf YouTube öffnen",
+                                    "Open on YouTube",
                                     Action::OpenYoutube(video.id.clone()),
                                     false,
                                     cx,
@@ -2229,7 +2229,7 @@ impl RadioApp {
                             })
                             .child(self.icon_button(
                                 "video",
-                                "Video ein-/ausblenden",
+                                "Show or hide video",
                                 Action::VideoToggle,
                                 self.settings.video_visible,
                                 cx,
@@ -2266,7 +2266,7 @@ impl RadioApp {
                     )
                     .child(self.icon_button(
                         "heart",
-                        "Favorit",
+                        "Favorite",
                         Action::Favorite,
                         self.current.as_ref().is_some_and(|v| v.favorite),
                         cx,
@@ -2496,12 +2496,12 @@ impl RadioApp {
                     .gap_2()
                     .child(self.icon_button(
                         "shuffle",
-                        "Zufall",
+                        "Shuffle",
                         Action::Shuffle,
                         self.settings.shuffle,
                         cx,
                     ))
-                    .child(self.icon_button("previous", "Zurück", Action::Previous, false, cx))
+                    .child(self.icon_button("previous", "Previous", Action::Previous, false, cx))
                     .child(
                         div()
                             .id("main-play")
@@ -2517,7 +2517,7 @@ impl RadioApp {
                             .tab_index(0)
                             .hover(|style| style.bg(rgb(0xc7b7ff)))
                             .focus(|style| style.bg(rgb(0xdacfff)))
-                            .tooltip(|_, cx| cx.new(|_| Hint("Wiedergabe / Pause".into())).into())
+                            .tooltip(|_, cx| cx.new(|_| Hint("Play / pause".into())).into())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.act(Action::Toggle, window, cx);
                             }))
@@ -2533,11 +2533,11 @@ impl RadioApp {
                                     .size(px(26.)),
                             ),
                     )
-                    .child(self.icon_button("next", "Weiter", Action::Next, false, cx))
+                    .child(self.icon_button("next", "Next", Action::Next, false, cx))
                     .child(if let Some(video) = &self.current {
                         self.icon_button(
                             "more",
-                            "Titel verwalten",
+                            "Manage track",
                             Action::EditVideo(video.id.clone()),
                             false,
                             cx,
@@ -2675,12 +2675,12 @@ impl RadioApp {
                 } else {
                     "play"
                 },
-                "Wiedergabe / Pause",
+                "Play / pause",
                 Action::Toggle,
                 false,
                 cx,
             ))
-            .child(self.icon_button("next", "Weiter", Action::Next, false, cx))
+            .child(self.icon_button("next", "Next", Action::Next, false, cx))
             .into_any_element()
     }
 }
@@ -2766,8 +2766,8 @@ impl RadioApp {
         let rows = self.browse_rows(cx);
         let mut tabs = div().flex().gap_2().mb_4();
         for (tab, label) in [
-            (LibraryView::Channels, "Kanäle"),
-            (LibraryView::Singles, "Einzelvideos"),
+            (LibraryView::Channels, "Channels"),
+            (LibraryView::Singles, "Individual videos"),
             (LibraryView::Radio, "Radio"),
         ] {
             let active = self.navigation.current == tab
@@ -2775,9 +2775,9 @@ impl RadioApp {
             tabs = tabs.child(self.button(label, Action::Tab(tab), active, cx));
         }
         let (add_label, add_action) = if self.navigation.current == LibraryView::Singles {
-            ("Video per Link hinzufügen", Action::AddVideo)
+            ("Add a video link", Action::AddVideo)
         } else {
-            ("Kanal hinzufügen", Action::AddChannel)
+            ("Add channel", Action::AddChannel)
         };
         let mut header = div()
             .flex_shrink_0()
@@ -2786,7 +2786,7 @@ impl RadioApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(self.section_title("Bibliothek", None))
+                    .child(self.section_title("Library", None))
                     .child(self.icon_button("plus", add_label, add_action, false, cx)),
             )
             .child(tabs);
@@ -2814,9 +2814,9 @@ impl RadioApp {
                             .min_w_0()
                             .text_size(px(12.))
                             .truncate()
-                            .child(format!("Hinzufügen zu {name}")),
+                            .child(format!("Add to {name}")),
                     )
-                    .child(self.button("Fertig", Action::Playlist(id.clone()), true, cx)),
+                    .child(self.button("Done", Action::Playlist(id.clone()), true, cx)),
             );
         }
         let channel = self.navigation.current.channel().and_then(|id| {
@@ -2834,7 +2834,7 @@ impl RadioApp {
                     .mb_3()
                     .child(self.icon_button(
                         "back",
-                        "Alle Kanäle",
+                        "All channels",
                         Action::Tab(LibraryView::Channels),
                         false,
                         cx,
@@ -2850,14 +2850,14 @@ impl RadioApp {
                     .child(self.channel_favorite_button(channel, cx))
                     .child(self.icon_button(
                         "refresh",
-                        "Kanal indexieren",
+                        "Refresh channel",
                         Action::Index(Some(channel.id.clone())),
                         false,
                         cx,
                     ))
                     .child(self.icon_button(
                         "more",
-                        "Kanal verwalten",
+                        "Manage channel",
                         Action::ManageChannel(channel.id.clone()),
                         false,
                         cx,
@@ -2867,7 +2867,7 @@ impl RadioApp {
         header = header.child(div().mb_2().child(self.search_input.clone()));
         if self.navigation.current != LibraryView::Channels {
             let radio = self.navigation.current == LibraryView::Radio;
-            let count = format!("{} {}", rows.len(), if radio { "Sender" } else { "Titel" });
+            let count = count_label(rows.len() as u64, if radio { "station" } else { "track" });
             let mut toolbar = div()
                 .flex()
                 .flex_wrap()
@@ -2884,13 +2884,13 @@ impl RadioApp {
                 let label = match self.settings.channel_video_sort {
                     ChannelVideoSort::Name => "A–Z",
                     ChannelVideoSort::NameDescending => "Z–A",
-                    ChannelVideoSort::Newest => "Neueste zuerst",
-                    ChannelVideoSort::Oldest => "Älteste zuerst",
+                    ChannelVideoSort::Newest => "Newest first",
+                    ChannelVideoSort::Oldest => "Oldest first",
                 };
                 toolbar = toolbar.child(self.button(label, Action::CycleChannelSort, true, cx));
             }
             header = header.child(toolbar.mb_2().child(self.button(
-                "Entfernte anzeigen",
+                "Show removed",
                 Action::Hidden,
                 self.show_hidden,
                 cx,
@@ -2924,13 +2924,13 @@ impl RadioApp {
             .child(header);
         if rows.is_empty() {
             let message = if !self.search_input.read(cx).value().trim().is_empty() {
-                "Keine Treffer"
+                "No matches"
             } else {
                 match &self.navigation.current {
-                    LibraryView::Channels => "Noch keine Titel indexiert",
-                    LibraryView::Singles => "Über + ein Video per Link hinzufügen",
-                    LibraryView::Radio => "Keine laufenden Streams indexiert",
-                    LibraryView::Channel(_) => "Keine Titel",
+                    LibraryView::Channels => "No tracks indexed yet",
+                    LibraryView::Singles => "Use + to add a video link",
+                    LibraryView::Radio => "No live stations indexed",
+                    LibraryView::Channel(_) => "No tracks",
                 }
             };
             content = content.child(self.empty(message));
@@ -2961,7 +2961,7 @@ impl RadioApp {
         let (glyph, label, play) = if library_row && (video.removed || video.blocked) {
             (
                 "restore",
-                "Wiederherstellen",
+                "Restore",
                 Action::RestoreVideo(id.clone()),
             )
         } else if radio
@@ -2973,14 +2973,14 @@ impl RadioApp {
             )
         {
             if self.playback.state == PlaybackState::Playing {
-                ("pause", "Sender pausieren", Action::Toggle)
+                ("pause", "Pause station", Action::Toggle)
             } else {
-                ("play", "Sender fortsetzen", Action::Toggle)
+                ("play", "Resume station", Action::Toggle)
             }
         } else if radio {
-            ("play", "Sender abspielen", Action::Radio(id.clone()))
+            ("play", "Play station", Action::Radio(id.clone()))
         } else {
-            ("play", "Abspielen", Action::Play(id.clone()))
+            ("play", "Play", Action::Play(id.clone()))
         };
         let mut details = Vec::new();
         let channel = channel_name(&self.library, video);
@@ -2990,12 +2990,12 @@ impl RadioApp {
         if video.live_status == "live" {
             details.push("LIVE".into());
         } else if video.live_status == "upcoming" {
-            details.push("Geplant".into());
+            details.push("Upcoming".into());
         } else if video.duration > 0 {
             details.push(time(video.duration as f64));
         }
         if video.removed || video.blocked {
-            details.push("entfernt".into());
+            details.push("removed".into());
         }
         let info = details.join(" · ");
         let surface = if library_row {
@@ -3046,7 +3046,7 @@ impl RadioApp {
                 .when(self.page == Page::Playlists && self.favorites, |row| {
                     row.child(self.icon_button(
                         "heart",
-                        "Aus Favoriten entfernen",
+                        "Remove from favorites",
                         Action::FavoriteVideo(video.id.clone()),
                         true,
                         cx,
@@ -3059,9 +3059,9 @@ impl RadioApp {
                         "more"
                     },
                     if self.add_to_playlist.is_some() {
-                        "Zu Playlist hinzufügen"
+                        "Add to playlist"
                     } else {
-                        "Titel verwalten"
+                        "Manage track"
                     },
                     if self.add_to_playlist.is_some() {
                         Action::AddTrack(video.id.clone())
@@ -3083,20 +3083,20 @@ impl RadioApp {
             if manual {
                 actions = actions
                     .child(self.button(
-                        "Hoch",
+                        "Move up",
                         Action::Item(playlist.into(), video.id.clone(), "up".into()),
                         false,
                         cx,
                     ))
                     .child(self.button(
-                        "Runter",
+                        "Move down",
                         Action::Item(playlist.into(), video.id.clone(), "down".into()),
                         false,
                         cx,
                     ));
             }
             row = row.child(actions.child(self.button(
-                "Aus Playlist entfernen",
+                "Remove from playlist",
                 Action::Item(playlist.into(), video.id.clone(), "remove".into()),
                 false,
                 cx,
@@ -3124,13 +3124,13 @@ impl RadioApp {
         let page = page.min(total.saturating_sub(1) / size);
         let mut row = div().flex().items_center().justify_between().gap_2().py_4();
         if page > 0 {
-            row = row.child(self.button("Zurück", actions.0, false, cx));
+            row = row.child(self.button("Previous", actions.0, false, cx));
         }
         if total > size {
             row = row.child(format!("{} / {}", page + 1, total.div_ceil(size)));
         }
         if (page + 1) * size < total {
-            row = row.child(self.button("Weiter", actions.1, false, cx));
+            row = row.child(self.button("Next", actions.1, false, cx));
         }
         row.into_any_element()
     }
@@ -3182,7 +3182,7 @@ impl RadioApp {
                             .mt_1()
                             .text_size(px(11.))
                             .text_color(rgb(p.muted))
-                            .child(format!("{count} Titel")),
+                            .child(count_label(count as u64, "track")),
                     ),
             )
             .child(icon("chevron", p.muted).flex_shrink_0())
@@ -3205,7 +3205,7 @@ impl RadioApp {
             self.favorites = false;
         }
         let title = if self.favorites {
-            "Favoriten"
+            "Favorites"
         } else {
             selected
                 .as_ref()
@@ -3221,7 +3221,7 @@ impl RadioApp {
         if self.favorites {
             content = content.child(div().mb_4().child(self.icon_button(
                 "play",
-                "Favoriten abspielen",
+                "Play favorites",
                 Action::PlayFavorites,
                 true,
                 cx,
@@ -3239,7 +3239,7 @@ impl RadioApp {
                 .mb_4()
                 .child(self.icon_button(
                     "play",
-                    "Playlist abspielen",
+                    "Play playlist",
                     Action::PlayPlaylist(playlist.id.clone()),
                     true,
                     cx,
@@ -3247,7 +3247,7 @@ impl RadioApp {
             if playlist.kind == "manual" {
                 actions = actions.child(self.icon_button(
                     "plus",
-                    "Titel hinzufügen",
+                    "Add tracks",
                     Action::FillPlaylist,
                     false,
                     cx,
@@ -3256,13 +3256,13 @@ impl RadioApp {
             actions = actions
                 .child(self.icon_button(
                     "edit",
-                    "Playlist umbenennen",
+                    "Rename playlist",
                     Action::EditPlaylist(playlist.id.clone()),
                     false,
                     cx,
                 ))
                 .child(self.button(
-                    "Exportieren",
+                    "Export",
                     Action::Export(Some(playlist.id.clone())),
                     false,
                     cx,
@@ -3270,7 +3270,7 @@ impl RadioApp {
                 .child(div().flex_1())
                 .child(self.icon_button(
                     "trash",
-                    "Playlist entfernen",
+                    "Remove playlist",
                     Action::DeletePlaylist(playlist.id.clone()),
                     false,
                     cx,
@@ -3286,7 +3286,7 @@ impl RadioApp {
             );
             self.page_index = self.page_index.min(videos.len().saturating_sub(1) / 30);
             if videos.is_empty() {
-                content = content.child(self.empty("Noch keine Titel"));
+                content = content.child(self.empty("No tracks yet"));
             }
             for video in videos.iter().skip(self.page_index * 30).take(30) {
                 content = content.child(self.track(video, Some(&playlist.id), cx));
@@ -3301,17 +3301,17 @@ impl RadioApp {
                     .mb_4()
                     .child(self.icon_button(
                         "plus",
-                        "Playlist erstellen",
+                        "Create playlist",
                         Action::NewPlaylist,
                         true,
                         cx,
                     ))
-                    .child(self.button("Importieren", Action::Import, false, cx))
-                    .child(self.button("Exportieren", Action::Export(None), false, cx)),
+                    .child(self.button("Import", Action::Import, false, cx))
+                    .child(self.button("Export", Action::Export(None), false, cx)),
             );
             if !favorites.is_empty() {
                 content = content.child(self.playlist_row(
-                    "Favoriten",
+                    "Favorites",
                     favorites.len(),
                     true,
                     Action::Favorites,
@@ -3319,7 +3319,7 @@ impl RadioApp {
                 ));
             }
             if self.library.playlists.is_empty() && favorites.is_empty() {
-                content = content.child(self.empty("Noch keine Playlists"));
+                content = content.child(self.empty("No playlists yet"));
             }
             for playlist in &self.library.playlists {
                 content = content.child(self.playlist_row(
@@ -3355,38 +3355,38 @@ impl RadioApp {
     }
     fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let p = self.palette;
-        let yn = |v| if v { "Ein" } else { "Aus" };
+        let yn = |v| if v { "On" } else { "Off" };
         let version = format!("still. {}", env!("CARGO_PKG_VERSION"));
         let (update_label, update_button) = match &self.updates.status {
-            UpdateStatus::Idle => (version, Some("Prüfen")),
-            UpdateStatus::Checking => (format!("{version} · Prüft …"), None),
-            UpdateStatus::Current => (format!("{version} · Aktuell"), Some("Prüfen")),
+            UpdateStatus::Idle => (version, Some("Check for updates")),
+            UpdateStatus::Checking => (format!("{version} · Checking…"), None),
+            UpdateStatus::Current => (format!("{version} · Up to date"), Some("Check for updates")),
             UpdateStatus::Available(pkg) => (
-                format!("Update auf {}", pkg.version),
-                Some("Installieren & neu starten"),
+                format!("Update to {}", pkg.version),
+                Some("Install & restart"),
             ),
-            UpdateStatus::Downloading => ("Update wird vorbereitet …".into(), None),
-            UpdateStatus::Ready(_) => ("Update bereit".into(), Some("Neu starten")),
-            UpdateStatus::Failed(_) => (version, Some("Erneut prüfen")),
+            UpdateStatus::Downloading => ("Preparing update…".into(), None),
+            UpdateStatus::Ready(_) => ("Update ready".into(), Some("Restart")),
+            UpdateStatus::Failed(_) => (version, Some("Check again")),
         };
         div()
             .id("settings-scroll")
             .size_full()
             .overflow_y_scroll()
             .p_5()
-            .child(self.section_title("Optionen", None))
+            .child(self.section_title("Settings", None))
             .child(div().mb_4().child(self.action_row(
-                "Kanäle verwalten",
+                "Manage channels",
                 "library",
                 Action::ManageChannels,
                 false,
                 cx,
             )))
             .child(self.setting_row(
-                "Darstellung",
+                "Appearance",
                 match self.settings.theme.as_str() {
-                    "light" => "Hell",
-                    "dark" => "Dunkel",
+                    "light" => "Light",
+                    "dark" => "Dark",
                     _ => "System",
                 },
                 Action::Setting("theme"),
@@ -3394,7 +3394,7 @@ impl RadioApp {
                 cx,
             ))
             .child(self.setting_row(
-                "Immer im Vordergrund",
+                "Always on top",
                 yn(self.settings.always_on_top),
                 Action::Setting("top"),
                 self.settings.always_on_top,
@@ -3404,10 +3404,10 @@ impl RadioApp {
                 div()
                     .mt_6()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Kanalindexierung"),
+                    .child("Channel indexing"),
             )
             .child(self.setting_row(
-                "Methode",
+                "Method",
                 if self.settings.index_backend == "api" {
                     "YouTube API"
                 } else {
@@ -3418,9 +3418,9 @@ impl RadioApp {
                 cx,
             ))
             .child(self.setting_row(
-                "Einträge je Rubrik",
+                "Items per section",
                 &if self.settings.max_videos == 0 {
-                    "Alle".into()
+                    "All".into()
                 } else {
                     self.settings.max_videos.to_string()
                 },
@@ -3429,7 +3429,7 @@ impl RadioApp {
                 cx,
             ))
             .child(self.setting_row(
-                "Streams einbeziehen",
+                "Include streams",
                 yn(self.settings.include_live),
                 Action::Setting("live"),
                 self.settings.include_live,
@@ -3440,7 +3440,7 @@ impl RadioApp {
                     .mt_6()
                     .mb_2()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Optionale YouTube-API"),
+                    .child("Optional YouTube API"),
             )
             .child(
                 div()
@@ -3448,9 +3448,9 @@ impl RadioApp {
                     .text_size(px(11.))
                     .text_color(rgb(p.muted))
                     .child(if self.library.key_configured {
-                        "Schlüssel gespeichert"
+                        "API key saved"
                     } else {
-                        "yt-dlp benötigt keinen Schlüssel."
+                        "yt-dlp works without an API key."
                     }),
             )
             .child(self.key_input.clone())
@@ -3459,14 +3459,14 @@ impl RadioApp {
                     .mt_3()
                     .flex()
                     .gap_2()
-                    .child(self.button("Speichern", Action::SaveKey, true, cx))
-                    .child(self.button("Schlüssel löschen", Action::ClearKey, false, cx)),
+                    .child(self.button("Save", Action::SaveKey, true, cx))
+                    .child(self.button("Delete key", Action::ClearKey, false, cx)),
             )
             .child(
                 div()
                     .mt_6()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Datenordner"),
+                    .child("Data folder"),
             )
             .child(
                 div()
@@ -3518,28 +3518,28 @@ impl RadioApp {
         match dialog {
             Dialog::Playlist(id, _) => {
                 title = if id.is_some() {
-                    "Playlist umbenennen"
+                    "Rename playlist"
                 } else {
-                    "Neue Playlist"
+                    "New playlist"
                 }
                 .into();
                 elements.push(self.name_input.clone().into_any_element());
-                elements.push(self.button("Speichern", Action::SaveDialog, true, cx));
+                elements.push(self.button("Save", Action::SaveDialog, true, cx));
             }
             Dialog::Channel => {
-                title = "Kanal hinzufügen".into();
+                title = "Add channel".into();
                 elements.push(
                     div()
                         .text_size(px(11.))
                         .text_color(rgb(p.muted))
-                        .child("YouTube-Kanal-URL oder @Handle")
+                        .child("YouTube channel URL or @handle")
                         .into_any_element(),
                 );
                 elements.push(self.name_input.clone().into_any_element());
-                elements.push(self.button("Hinzufügen", Action::SaveDialog, true, cx));
+                elements.push(self.button("Add", Action::SaveDialog, true, cx));
             }
             Dialog::Channels => {
-                title = "Kanäle verwalten".into();
+                title = "Manage channels".into();
                 elements.push(
                     div()
                         .flex()
@@ -3547,19 +3547,19 @@ impl RadioApp {
                         .gap_2()
                         .child(self.icon_button(
                             "plus",
-                            "Kanal hinzufügen",
+                            "Add channel",
                             Action::AddChannel,
                             true,
                             cx,
                         ))
                         .child(self.icon_button(
                             "refresh",
-                            "Aktive Kanäle indexieren",
+                            "Refresh active channels",
                             Action::Index(None),
                             false,
                             cx,
                         ))
-                        .child(self.button("Gesamtabgleich", Action::IndexFull(None), false, cx))
+                        .child(self.button("Full refresh", Action::IndexFull(None), false, cx))
                         .into_any_element(),
                 );
                 let mut channels = self.library.channels.clone();
@@ -3568,7 +3568,7 @@ impl RadioApp {
                     .dialog_page_index
                     .min(channels.len().saturating_sub(1) / 30);
                 if channels.is_empty() {
-                    elements.push(self.empty("Noch keine Kanäle"));
+                    elements.push(self.empty("No channels yet"));
                 }
                 for mut channel in channels.iter().skip(page * 30).take(30).cloned() {
                     channel.video_count = self
@@ -3599,36 +3599,36 @@ impl RadioApp {
                 {
                     title = channel.name.clone();
                     elements.push(self.action_row(
-                        "Auf YouTube öffnen",
+                        "Open on YouTube",
                         "external",
                         Action::OpenYoutubeChannel(channel.url.clone()),
                         false,
                         cx,
                     ));
                     elements.push(self.action_row(
-                        "Titel anzeigen",
+                        "View tracks",
                         "library",
                         Action::Channel(id.clone()),
                         false,
                         cx,
                     ));
                     elements.push(self.action_row(
-                        "Indexieren",
+                        "Refresh",
                         "refresh",
                         Action::Index(Some(id.clone())),
                         false,
                         cx,
                     ));
                     elements.push(self.action_row(
-                        "Alle Titel neu erfassen",
+                        "Rescan all tracks",
                         "refresh",
                         Action::IndexFull(Some(id.clone())),
                         false,
                         cx,
                     ));
                     elements.push(self.setting_row(
-                        "Im Gesamtabgleich",
-                        if channel.enabled { "Ein" } else { "Aus" },
+                        "Include in full refresh",
+                        if channel.enabled { "On" } else { "Off" },
                         Action::ToggleChannel(id.clone()),
                         channel.enabled,
                         cx,
@@ -3643,25 +3643,25 @@ impl RadioApp {
                         );
                     }
                     elements.push(self.action_row(
-                        "Kanal entfernen",
+                        "Remove channel",
                         "trash",
                         Action::RemoveChannel(id),
                         false,
                         cx,
                     ));
                 } else {
-                    title = "Kanal nicht mehr vorhanden".into();
+                    title = "Channel no longer available".into();
                 }
             }
             Dialog::SaveLink => {
-                title = "Video hinzufügen".into();
+                title = "Add video".into();
                 elements.push(self.name_input.clone().into_any_element());
                 elements.push(
                     div()
                         .flex()
                         .gap_2()
-                        .child(self.button("Speichern", Action::SaveDialog, true, cx))
-                        .child(self.button("Abspielen", Action::PlayLink, false, cx))
+                        .child(self.button("Save", Action::SaveDialog, true, cx))
+                        .child(self.button("Play", Action::PlayLink, false, cx))
                         .into_any_element(),
                 );
             }
@@ -3678,11 +3678,11 @@ impl RadioApp {
                         .child(message)
                         .into_any_element(),
                 );
-                elements.push(self.action_row("Entfernen", "trash", Action::Confirm, true, cx));
+                elements.push(self.action_row("Remove", "trash", Action::Confirm, true, cx));
             }
             Dialog::Video(id) => {
                 elements.push(self.action_row(
-                    "Auf YouTube öffnen",
+                    "Open on YouTube",
                     "external",
                     Action::OpenYoutube(id.clone()),
                     false,
@@ -3692,9 +3692,9 @@ impl RadioApp {
                     title = video.title.clone();
                     elements.push(self.action_row(
                         if video.favorite {
-                            "Aus Favoriten entfernen"
+                            "Remove from favorites"
                         } else {
-                            "Zu Favoriten hinzufügen"
+                            "Add to favorites"
                         },
                         "heart",
                         Action::FavoriteVideo(id.clone()),
@@ -3703,7 +3703,7 @@ impl RadioApp {
                     ));
                     if video.removed || video.blocked {
                         elements.push(self.action_row(
-                            "Wiederherstellen",
+                            "Restore",
                             "restore",
                             Action::RestoreVideo(id.clone()),
                             false,
@@ -3711,7 +3711,7 @@ impl RadioApp {
                         ));
                     } else {
                         elements.push(self.action_row(
-                            "Aus Bibliothek entfernen",
+                            "Remove from library",
                             "trash",
                             Action::RemoveVideo(id.clone()),
                             false,
@@ -3721,7 +3721,7 @@ impl RadioApp {
                     elements.push(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Zu Playlist hinzufügen")
+                            .child("Add to playlist")
                             .into_any_element(),
                     );
                     for playlist in self
@@ -3739,17 +3739,17 @@ impl RadioApp {
                         ));
                     }
                     elements.push(self.action_row(
-                        "Neue Playlist",
+                        "New playlist",
                         "plus",
                         Action::NewPlaylist,
                         false,
                         cx,
                     ));
                 } else {
-                    title = "Direktlink".into();
+                    title = "Direct link".into();
                     elements.push(
                         div()
-                            .child("Dieser Titel ist noch nicht in der Bibliothek.")
+                            .child("This track is not in your library yet.")
                             .into_any_element(),
                     );
                 }
@@ -3773,7 +3773,7 @@ impl RadioApp {
                             .line_clamp(3)
                             .child(title),
                     )
-                    .child(self.icon_button("close", "Schließen", Action::CloseDialog, false, cx)),
+                    .child(self.icon_button("close", "Close", Action::CloseDialog, false, cx)),
             )
             .children(elements);
         let sheet = div()
@@ -3834,7 +3834,7 @@ impl Render for RootView {
                 .child(
                     div()
                         .text_size(px(24.))
-                        .child("still. konnte nicht starten"),
+                        .child("still. could not start"),
                 )
                 .child(message.clone())
                 .child(
@@ -3845,7 +3845,7 @@ impl Render for RootView {
                         .bg(rgb(0x574273))
                         .cursor_pointer()
                         .on_click(|_, _, cx| cx.quit())
-                        .child("Beenden"),
+                        .child("Quit"),
                 )
                 .into_any_element(),
         }
@@ -3899,11 +3899,11 @@ pub fn run(state: AppState) -> Result<()> {
                 move |window, cx| {
                     let initialize = (|| -> Result<(Rc<RefCell<Desktop>>, NativePlayer)> {
                         let handle = window.window_handle().map_err(|error| {
-                            anyhow::anyhow!("Windows-Fensterhandle nicht verfügbar: {error:?}")
+                            anyhow::anyhow!("Windows window handle unavailable: {error:?}")
                         })?;
                         let hwnd = match handle.as_raw() {
                             RawWindowHandle::Win32(handle) => handle.hwnd.get(),
-                            _ => anyhow::bail!("Diese Version benötigt Windows."),
+                            _ => anyhow::bail!("This version requires Windows."),
                         };
                         let desktop = Rc::new(RefCell::new(Desktop::attach(
                             hwnd,
@@ -3934,7 +3934,7 @@ pub fn run(state: AppState) -> Result<()> {
                             input
                         });
                         let key_input =
-                            cx.new(|cx| Input::new("YouTube-API-Schlüssel", cx).secret());
+                            cx.new(|cx| Input::new("YouTube API key", cx).secret());
                         let subscription =
                             cx.subscribe(&search_input, |_, _, _: &InputChanged, cx| {
                                 cx.notify();
@@ -4027,9 +4027,9 @@ pub fn run(state: AppState) -> Result<()> {
             );
             if let Err(error) = result {
                 rfd::MessageDialog::new()
-                    .set_title("still. — Startfehler")
+                    .set_title("still. — Startup error")
                     .set_description(format!(
-                        "Das Fenster konnte nicht gestartet werden: {error}"
+                        "Could not open the window: {error}"
                     ))
                     .set_level(rfd::MessageLevel::Error)
                     .show();

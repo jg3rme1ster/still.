@@ -78,7 +78,7 @@ impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         let mut store = Self {
             connection: Connection::open(path)
-                .context("Die Bibliothek konnte nicht geöffnet werden.")?,
+                .context("Could not open the library.")?,
         };
         store
             .connection
@@ -125,7 +125,7 @@ impl Store {
         if seeded {
             return Ok(());
         }
-        let seed: Seed = serde_json::from_str(include_str!("../kanaele-und-kategorien.json"))?;
+        let seed: Seed = serde_json::from_str(include_str!("../channels.json"))?;
         let tx = self.connection.transaction()?;
         for category in &seed.categories {
             tx.execute(
@@ -194,7 +194,7 @@ impl Store {
             |r| r.get(0),
         )?;
         if !separated {
-            let seed: Seed = serde_json::from_str(include_str!("../kanaele-und-kategorien.json"))?;
+            let seed: Seed = serde_json::from_str(include_str!("../channels.json"))?;
             // Old releases generated a playlist for every category. Remove only
             // recognizably untouched defaults; preserve every customized list.
             for category in &seed.categories {
@@ -263,7 +263,7 @@ impl Store {
             || !["auto", "dark", "light"].contains(&settings.theme.as_str())
             || !["yt_dlp", "api"].contains(&settings.index_backend.as_str())
         {
-            bail!("Die Einstellungen enthalten einen ungültigen Wert.");
+            bail!("The settings contain an invalid value.");
         }
         self.connection.execute("INSERT INTO settings(key,value) VALUES('app',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [serde_json::to_string(settings)?])?;
         Ok(())
@@ -384,7 +384,7 @@ impl Store {
                 |r| r.get(0),
             )?;
             if !exists {
-                bail!("Diese Kategorie ist nicht mehr vorhanden.");
+                bail!("This category is no longer available.");
             }
         }
         Ok(())
@@ -401,12 +401,12 @@ impl Store {
                     |r| r.get(0),
                 )?;
                 if exists {
-                    bail!("Dieser Kanal steht bereits in deiner Liste.");
+                    bail!("This channel is already in your list.");
                 }
                 let title = url
                     .rsplit('/')
                     .next()
-                    .unwrap_or("Neuer Kanal")
+                    .unwrap_or("New channel")
                     .trim_start_matches('@');
                 self.connection.execute(
                     "INSERT INTO channels(id,name,url,category_id) VALUES(?1,?2,?3,?4)",
@@ -430,7 +430,7 @@ impl Store {
                     [id],
                 )? == 0
                 {
-                    bail!("Kanal nicht mehr vorhanden.");
+                    bail!("This channel is no longer available.");
                 }
             }
             Mutation::RemoveChannel { id } => {
@@ -462,7 +462,7 @@ impl Store {
                 let used:bool=self.connection.query_row("SELECT EXISTS(SELECT 1 FROM channels WHERE category_id=?1 UNION ALL SELECT 1 FROM playlists WHERE category_id=?1 UNION ALL SELECT 1 FROM video_prefs WHERE category_id=?1 UNION ALL SELECT 1 FROM imported_tracks WHERE category_id=?1)",[&id],|r|r.get(0))?;
                 if used {
                     bail!(
-                        "Diese Kategorie wird noch verwendet. Ordne die betreffenden Kanäle, Videos und Playlists zuerst einer anderen Kategorie zu."
+                        "This category is still in use. Move its channels, videos, and playlists to another category first."
                     );
                 }
                 self.connection
@@ -477,7 +477,7 @@ impl Store {
                 let label = name(&label, 60)?;
                 self.require_category(&category_id)?;
                 if !["smart", "manual"].contains(&kind.as_str()) {
-                    bail!("Unbekannter Playlist-Typ.");
+                    bail!("Unknown playlist type.");
                 }
                 if let Some(id) = id {
                     self.connection.execute(
@@ -508,7 +508,7 @@ impl Store {
                         [&playlist_id],
                         |r| r.get(0),
                     )
-                    .context("Die Playlist ist nicht mehr vorhanden.")?;
+                    .context("This playlist is no longer available.")?;
                 if kind == "smart" {
                     match action.as_str() {
                         "remove" => {
@@ -521,7 +521,7 @@ impl Store {
                             self.connection.execute("DELETE FROM playlist_exclusions WHERE playlist_id=?1 AND video_id=?2",params![playlist_id,video_id])?;
                         }
                         _ => {
-                            bail!("Die Reihenfolge einer Smart-Playlist wird automatisch bestimmt.")
+                            bail!("Smart playlists set the track order automatically.")
                         }
                     }
                 } else {
@@ -544,7 +544,7 @@ impl Store {
                                 items.swap(i, i + 1);
                             }
                         }
-                        _ => bail!("Unbekannte Playlist-Aktion."),
+                        _ => bail!("Unknown playlist action."),
                     }
                     let tx = self.connection.transaction()?;
                     if action == "add" {
@@ -619,7 +619,7 @@ impl Store {
             }
             Mutation::SavePosition { video_id, seconds } => {
                 if !seconds.is_finite() || seconds < 0.0 {
-                    bail!("Ungültige Wiedergabeposition.");
+                    bail!("Invalid playback position.");
                 }
                 let metadata: Option<(u64, String)> = self
                     .connection
@@ -659,7 +659,7 @@ impl Store {
         )?;
         if duplicate {
             bail!(
-                "Dieser YouTube-Kanal ist bereits unter einem anderen Link in deiner Liste vorhanden."
+                "This YouTube channel is already in your list under a different link."
             );
         }
         self.connection.execute("UPDATE channels SET yt_id=?2,uploads_id=COALESCE(?3,uploads_id),api_title=?4,metadata_at=?5,last_error=NULL WHERE id=?1",params![internal_id,youtube_id,uploads,title,now()])?;
@@ -803,7 +803,7 @@ mod tests {
     fn video() -> Metadata {
         Metadata {
             id: "zXGb3k-A1Vo".into(),
-            title: "Indexprobe".into(),
+            title: "Indexing test".into(),
             upload: ChannelUpload::default(),
             duration: 120,
             live_status: "none".into(),
@@ -812,7 +812,7 @@ mod tests {
     }
     fn manual_playlist(s: &Store) {
         s.connection.execute(
-            "INSERT INTO playlists(id,name,kind) VALUES('my-selection','Meine Auswahl','manual')",
+            "INSERT INTO playlists(id,name,kind) VALUES('my-selection','My selection','manual')",
             [],
         ).unwrap();
     }
@@ -967,7 +967,7 @@ mod tests {
             action: "add".into(),
         })
         .unwrap();
-        meta.title = "Neuer Titel".into();
+        meta.title = "New track".into();
         s.save_metadata(&channel, std::slice::from_ref(&meta))
             .unwrap();
         assert!(s.pending_links(None).unwrap().is_empty());
@@ -1047,7 +1047,7 @@ mod tests {
         s.connection
             .execute(
                 "INSERT INTO imported_tracks(id,title,duration,category_id)
-                VALUES('bcmTHIqefMk','Mein importierter Titel',88,'deep-space')",
+                VALUES('bcmTHIqefMk','My imported track',88,'deep-space')",
                 [],
             )
             .unwrap();
@@ -1353,7 +1353,7 @@ mod tests {
         let path = dir.path().join("library.sqlite");
         let mut s = Store::open(&path).unwrap();
         let seed: Seed =
-            serde_json::from_str(include_str!("../kanaele-und-kategorien.json")).unwrap();
+            serde_json::from_str(include_str!("../channels.json")).unwrap();
         for category in &seed.categories {
             s.connection
                 .execute(

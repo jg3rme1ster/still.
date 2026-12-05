@@ -30,7 +30,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(directory: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(&directory)
-            .context("Der Datenordner konnte nicht angelegt werden.")?;
+            .context("Could not create the data folder.")?;
         let store = Store::open(&directory.join("library.sqlite"))?;
         Ok(Self {
             store: Arc::new(Mutex::new(store)),
@@ -44,7 +44,7 @@ impl AppState {
 
     pub fn db(&self) -> Result<MutexGuard<'_, Store>> {
         self.store.lock().map_err(|_| {
-            anyhow!("Die Bibliothek ist vorübergehend nicht verfügbar. Bitte starte die App neu.")
+            anyhow!("The library is temporarily unavailable. Restart the app and try again.")
         })
     }
 
@@ -71,7 +71,7 @@ impl AppState {
                 Mutation::RemoveChannel { .. } | Mutation::AddChannel { .. }
             )
         {
-            bail!("Warte, bis die Indexierung beendet ist, oder brich sie zuerst ab.");
+            bail!("Wait for indexing to finish or cancel it first.");
         }
         store.apply(action)?;
         let library = store.library(secret::configured(&self.directory), &self.directory)?;
@@ -150,11 +150,11 @@ impl AppState {
     pub fn start_index(&self, channel_id: Option<String>, full: bool) -> Result<()> {
         let store = self.db()?;
         if self.indexing.load(Ordering::Acquire) {
-            bail!("Eine Indexierung läuft bereits.");
+            bail!("Indexing is already in progress.");
         }
         let settings = store.settings()?;
         let backend = if settings.index_backend == "api" {
-            let key = secret::load(&self.directory)?.ok_or_else(|| anyhow!("Für den gewählten API-Modus einen Schlüssel eintragen oder unter Einstellungen yt-dlp wählen."))?;
+            let key = secret::load(&self.directory)?.ok_or_else(|| anyhow!("Enter a YouTube API key or select yt-dlp in Settings."))?;
             IndexBackend::Api(YouTube::new(key)?)
         } else {
             IndexBackend::YtDlp(YtDlp::new()?)
@@ -170,21 +170,21 @@ impl AppState {
             })
             .collect();
         if channels.is_empty() {
-            bail!("Es sind keine passenden aktiven Kanäle vorhanden.");
+            bail!("No active channels match this request.");
         }
         let mut progress = self
             .progress
             .lock()
-            .map_err(|_| anyhow!("Die Indexierung konnte nicht gestartet werden."))?;
+            .map_err(|_| anyhow!("Could not start indexing."))?;
         self.indexing.store(true, Ordering::Release);
         self.cancel.store(false, Ordering::Release);
         *progress = IndexProgress {
             running: true,
             total_channels: channels.len(),
             message: if matches!(&backend, IndexBackend::YtDlp(_)) {
-                "Kanäle werden mit yt-dlp abgeglichen …"
+                "Checking channels with yt-dlp…"
             } else {
-                "Kanäle werden mit der YouTube-API abgeglichen …"
+                "Checking channels with the YouTube API…"
             }
             .into(),
             ..Default::default()
@@ -201,7 +201,7 @@ impl AppState {
                         let runtime = tokio::runtime::Builder::new_current_thread()
                             .enable_all()
                             .build()
-                            .context("Die Indexierung konnte nicht gestartet werden.")?;
+                            .context("Could not start indexing.")?;
                         runtime.block_on(index_channels(
                             &state,
                             &backend,
@@ -210,14 +210,14 @@ impl AppState {
                             settings.include_live,
                         ))
                     }))
-                    .unwrap_or_else(|_| Err(anyhow!("Die Indexierung wurde unerwartet beendet.")));
+                    .unwrap_or_else(|_| Err(anyhow!("Indexing stopped unexpectedly.")));
                 state.finish_index(result);
             });
         if let Err(error) = launched {
             self.finish_index(Err(anyhow!(
-                "Die Indexierung konnte nicht gestartet werden."
+                "Could not start indexing."
             )));
-            return Err(error).context("Die Indexierung konnte nicht gestartet werden.");
+            return Err(error).context("Could not start indexing.");
         }
         Ok(())
     }
@@ -240,11 +240,11 @@ impl AppState {
                 progress.errors.push(error.to_string());
             }
             progress.message = if progress.cancelled {
-                "Abgebrochen. Bereits gespeicherte Videos bleiben erhalten."
+                "Indexing canceled. Videos already saved are still available."
             } else if !progress.errors.is_empty() {
-                "Abgleich beendet. Einige Kanäle konnten nicht aktualisiert werden."
+                "Indexing finished. Some channels could not be updated."
             } else {
-                "Deine Bibliothek ist aktualisiert."
+                "Your library is up to date."
             }
             .into();
         }
@@ -273,9 +273,9 @@ async fn index_channels(
             let mut progress = state
                 .progress
                 .lock()
-                .map_err(|_| anyhow!("Indexstatus nicht verfügbar."))?;
+                .map_err(|_| anyhow!("Indexing status is unavailable."))?;
             progress.channel = channel.name.clone();
-            progress.message = format!("{} wird indexiert …", channel.name);
+            progress.message = format!("Indexing {}…", channel.name);
         }
         state.publish();
         let result = match backend {
@@ -299,7 +299,7 @@ async fn index_channels(
             let mut progress = state
                 .progress
                 .lock()
-                .map_err(|_| anyhow!("Indexstatus nicht verfügbar."))?;
+                .map_err(|_| anyhow!("Indexing status is unavailable."))?;
             progress.finished_channels += 1;
             if let Err(error) = result {
                 progress.errors.push(format!("{}: {error}", channel.name));
@@ -371,7 +371,7 @@ fn index_channel_ytdlp(
                     if let Ok(mut progress) = state.progress.lock() {
                         progress
                             .errors
-                            .push(format!("{} · Livestatus {id}: {error}", channel.name));
+                            .push(format!("{} · Live status for {id}: {error}", channel.name));
                     }
                     continue;
                 }
@@ -451,7 +451,7 @@ async fn index_channel(
                 if let Ok(mut progress) = state.progress.lock() {
                     progress
                         .errors
-                        .push(format!("{} · Livestreamsuche: {error}", channel.name));
+                        .push(format!("{} · Live stream search: {error}", channel.name));
                 }
             }
         }
@@ -491,7 +491,7 @@ async fn index_channel(
             break;
         }
         if !tokens.insert(token.clone()) {
-            bail!("YouTube hat einen wiederholten Seitenzeiger geliefert.");
+            bail!("YouTube returned the same page token twice.");
         }
     }
     Ok(())
@@ -514,13 +514,13 @@ fn open_url(url: &str) -> Result<()> {
             .args(["url.dll,FileProtocolHandler", url])
             .creation_flags(0x08000000)
             .spawn()
-            .context("Der Browser konnte nicht geöffnet werden.")?;
+            .context("Could not open the browser.")?;
         Ok(())
     }
     #[cfg(not(windows))]
     {
         let _ = url;
-        bail!("Diese Ausgabe unterstützt Windows.")
+        bail!("This build requires Windows.")
     }
 }
 
@@ -537,7 +537,7 @@ mod tests {
         state
             .mutate(Mutation::SavePlaylist {
                 id: None,
-                name: "Mein Mix".into(),
+                name: "My mix".into(),
                 kind: "manual".into(),
                 category_id: None,
             })
@@ -632,9 +632,9 @@ mod tests {
                     "/playlistItems" => json!({"items":[{"contentDetails":{"videoId":known_id}}],"nextPageToken":"next"}),
                     "/videos" => {
                         details.push(url.query_pairs().find(|(k,_)| k=="id").unwrap().1.into_owned());
-                        json!({"items":[{"id":new_id,"snippet":{"title":"Neu","publishedAt":"2026-10-01T00:00:00Z"},"status":{"embeddable":true}}]})
+                        json!({"items":[{"id":new_id,"snippet":{"title":"New","publishedAt":"2026-10-01T00:00:00Z"},"status":{"embeddable":true}}]})
                     }
-                    _ => panic!("Unerwarteter Aufruf {path}"),
+                    _ => panic!("Unexpected request to {path}"),
                 }.to_string();
                 write!(socket, "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{data}", data.len()).unwrap();
             }

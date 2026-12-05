@@ -501,7 +501,7 @@ mod tests {
         library.playlists = vec![
             Playlist {
                 id: "manual".into(),
-                name: "Manuell".into(),
+                name: "Manual".into(),
                 kind: "manual".into(),
                 category_id: None,
                 items: vec![second.id.clone(), first.id.clone()],
@@ -509,7 +509,7 @@ mod tests {
             },
             Playlist {
                 id: "smart".into(),
-                name: "Regel".into(),
+                name: "Rule".into(),
                 kind: "smart".into(),
                 category_id: Some("deep-space".into()),
                 items: Vec::new(),

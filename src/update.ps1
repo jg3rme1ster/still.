@@ -11,12 +11,12 @@ $program = [IO.Path]::Combine($root, 'still-radio.exe')
 function Assert-Plain($path, [bool]$directory) {
     $item = Get-Item -LiteralPath $path -Force
     if ($item.PSIsContainer -ne $directory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        throw 'Unerwarteter Dateityp im Updatepfad.'
+        throw 'Unexpected file type in the update path.'
     }
 }
 
 function Get-Stage($name) {
-    if ($name -cnotmatch '^\.still-update-[a-zA-Z0-9]{6,32}$') { throw 'Ungültiger Updateordner.' }
+    if ($name -cnotmatch '^\.still-update-[a-zA-Z0-9]{6,32}$') { throw 'Invalid update folder.' }
     $path = [IO.Path]::Combine($root, $name)
     Assert-Plain $path $true
     return $path
@@ -24,7 +24,7 @@ function Get-Stage($name) {
 
 function From-Environment {
     $path = [IO.Path]::GetFullPath($env:STILL_UPDATE_STAGE)
-    if ([IO.Path]::GetDirectoryName($path) -ne $root) { throw 'Update außerhalb des Programmordners.' }
+    if ([IO.Path]::GetDirectoryName($path) -ne $root) { throw 'The update folder is outside the program folder.' }
     return Get-Stage ([IO.Path]::GetFileName($path))
 }
 
@@ -62,11 +62,11 @@ function Get-Verified($stage) {
     Assert-Plain $path $false
     $lines = [IO.File]::ReadAllLines($path)
     if ($lines.Count -ne 5 -or $lines[0] -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-        throw 'Ungültige Paketversion.'
+        throw 'Invalid package version.'
     }
     $hashes = @{}
     for ($i=0; $i -lt $items.Count; $i++) {
-        if ($lines[$i+1] -cnotmatch '^[A-F0-9]{64}$') { throw 'Ungültige Dateiprüfsumme.' }
+        if ($lines[$i+1] -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid file checksum.' }
         $hashes[$items[$i]] = $lines[$i+1]
     }
     return @{version=$lines[0]; hashes=$hashes}
@@ -75,30 +75,30 @@ function Get-Verified($stage) {
 function Verify-Package($stage) {
     $version = $env:STILL_UPDATE_VERSION
     if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or
-        $env:STILL_UPDATE_DIGEST -notmatch '^[a-f0-9]{64}$') { throw 'Paketdaten fehlen.' }
+        $env:STILL_UPDATE_DIGEST -notmatch '^[a-f0-9]{64}$') { throw 'Package information is missing.' }
     Add-Type -AssemblyName System.IO.Compression
     $zip = Join-Path $stage 'release.zip'
     Assert-Plain $zip $false
     $stream = [IO.File]::OpenRead($zip)
     try {
-        if ((Get-Digest $stream) -ne $env:STILL_UPDATE_DIGEST) { throw 'Die SHA-256-Prüfsumme stimmt nicht mit GitHub überein.' }
+        if ((Get-Digest $stream) -ne $env:STILL_UPDATE_DIGEST) { throw 'The SHA-256 checksum does not match GitHub.' }
         $stream.Position = 0
         $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Read, $true)
         try {
             $prefix = 'LoFi-Radioplayer_' + $version + '/'
-            if ($archive.Entries.Count -ne $items.Count) { throw 'Unerwarteter ZIP-Inhalt.' }
+            if ($archive.Entries.Count -ne $items.Count) { throw 'Unexpected ZIP contents.' }
             $dest = Join-Path $stage 'new'
             [void][IO.Directory]::CreateDirectory((Join-Path $dest 'lib'))
             $hashes = @{}
             $total = [long]0
             $buffer = New-Object byte[] 131072
             foreach ($entry in $archive.Entries) {
-                if (!$entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { throw 'Falscher ZIP-Wurzelordner.' }
+                if (!$entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { throw 'Incorrect ZIP root folder.' }
                 $name = $entry.FullName.Substring($prefix.Length)
                 $total += $entry.Length
                 if ($name -cnotin $items -or $hashes.ContainsKey($name) -or $entry.Length -le 0 -or
                     $total -gt 768MB -or (($entry.ExternalAttributes -shr 16) -band 0xf000) -eq 0xa000) {
-                    throw 'Ungültiger ZIP-Eintrag.'
+                    throw 'Invalid ZIP entry.'
                 }
                 $path = Join-Path $dest $name
                 $inputStream = $entry.Open()
@@ -106,17 +106,17 @@ function Verify-Package($stage) {
                     $out = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
                     try {
                         while (($count = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
-                            if ($out.Position + $count -gt $entry.Length) { throw 'ZIP-Eintrag zu groß.' }
+                            if ($out.Position + $count -gt $entry.Length) { throw 'ZIP entry exceeds its declared size.' }
                             $out.Write($buffer,0,$count)
                         }
-                        if ($out.Position -ne $entry.Length) { throw 'ZIP-Eintrag unvollständig.' }
+                        if ($out.Position -ne $entry.Length) { throw 'Incomplete ZIP entry.' }
                         $out.Flush($true)
                     } finally { $out.Dispose() }
                 } finally { $inputStream.Dispose() }
                 $hashes[$name] = Get-FileDigest $path
             }
             if ([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $dest 'still-radio.exe')).ProductVersion -cne $version) {
-                throw 'Die EXE gehört nicht zur veröffentlichten Version.'
+                throw 'The executable does not match the published version.'
             }
             $lines = @($version) + @($items | ForEach-Object { $hashes[$_] })
             [IO.File]::WriteAllLines((Join-Path $stage 'verified'), [string[]]$lines)
@@ -153,7 +153,7 @@ function Repair-Pending {
         if (![IO.File]::Exists($journal)) { return }
         try { $lock = [IO.File]::Open((Join-Path $stage 'lock'), 'Open', 'ReadWrite', 'None'); break }
         catch [IO.IOException] {
-            if ([DateTime]::UtcNow -gt $until) { throw 'Das Update läuft noch.' }
+            if ([DateTime]::UtcNow -gt $until) { throw 'An update is still in progress.' }
             Start-Sleep -Milliseconds 150
         }
     } while ($true)
@@ -180,7 +180,7 @@ function Install-Package($stage) {
         Assert-Plain $source $false
         Assert-Plain (Join-Path $root $name) $false
         if ((Get-FileDigest $source) -ne $info.hashes[$name]) {
-            throw 'Die vorbereiteten Programmdateien haben sich geändert.'
+            throw 'The staged program files have changed.'
         }
     }
     [void][IO.Directory]::CreateDirectory((Join-Path $old 'lib'))
@@ -192,7 +192,7 @@ function Install-Package($stage) {
         try {
             # Another instance can have finished a newer install while the files were checked.
             if ([version]$info.version -le [version][Diagnostics.FileVersionInfo]::GetVersionInfo($program).ProductVersion) {
-                throw 'Die installierte Version ist bereits aktuell.'
+                throw 'The installed version is already up to date.'
             }
             foreach ($name in $items) {
                 [IO.File]::Replace((Join-Path $new $name), (Join-Path $root $name), (Join-Path $old $name))
@@ -219,14 +219,14 @@ try {
             try { $parent = [Diagnostics.Process]::GetProcessById([int]$env:STILL_UPDATE_PID) }
             catch [ArgumentException] { $parent = $null }
             if ($parent) {
-                try { if (!$parent.WaitForExit(60000)) { throw 'Der Player konnte nicht beendet werden.' } }
+                try { if (!$parent.WaitForExit(60000)) { throw 'The player could not exit.' } }
                 finally { $parent.Dispose() }
             }
             $restart = $true
             Install-Package $stage
             Remove-Stage $stage
         }
-        default { throw 'Unbekannter Updatemodus.' }
+        default { throw 'Unknown update mode.' }
     }
 } catch {
     $message = $_.Exception.Message

@@ -12,12 +12,12 @@ pub fn save(directory: &Path, key: &str) -> Result<()> {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
     {
-        bail!("Bitte einen gültigen YouTube-Data-API-Schlüssel eingeben.");
+        bail!("Enter a valid YouTube Data API key.");
     }
     let encrypted = protect(key.as_bytes(), false)?;
     let temporary = directory.join("youtube-key.dpapi.tmp");
     std::fs::write(&temporary, encrypted)
-        .context("Der API-Schlüssel konnte nicht gespeichert werden.")?;
+        .context("Could not save the API key.")?;
     std::fs::rename(temporary, directory.join("youtube-key.dpapi"))?;
     Ok(())
 }
@@ -28,7 +28,7 @@ pub fn load(directory: &Path) -> Result<Option<String>> {
         return Ok(None);
     }
     let raw = std::fs::read(path)?;
-    let decrypted=protect(&raw,true).context("Der gespeicherte Schlüssel kann nur mit dem ursprünglichen Windows-Benutzer gelesen werden. Bitte erneut eintragen.")?;
+    let decrypted=protect(&raw,true).context("Only the original Windows user can read this API key. Enter it again.")?;
     Ok(Some(String::from_utf8(decrypted)?))
 }
 
@@ -78,7 +78,7 @@ fn protect(bytes: &[u8], decrypt: bool) -> Result<Vec<u8>> {
             )
         };
         if success == 0 {
-            bail!("Windows konnte den API-Schlüssel nicht schützen oder entschlüsseln.");
+            bail!("Windows could not protect or decrypt the API key.");
         }
         let result = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
         LocalFree(output.pbData as _);
@@ -88,7 +88,7 @@ fn protect(bytes: &[u8], decrypt: bool) -> Result<Vec<u8>> {
 
 #[cfg(not(windows))]
 fn protect(_: &[u8], _: bool) -> Result<Vec<u8>> {
-    bail!("Die Schlüsselablage dieser Ausgabe benötigt Windows.")
+    bail!("This build requires Windows to store API keys.")
 }
 
 #[cfg(all(test, windows))]

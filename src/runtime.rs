@@ -20,13 +20,13 @@ fn resolve(executable: &Path, override_path: Option<&OsStr>, name: &str) -> Resu
         Some(path) => PathBuf::from(path),
         None => executable
             .parent()
-            .ok_or_else(|| anyhow!("Der Programmordner ist nicht verfügbar."))?
+            .ok_or_else(|| anyhow!("The program folder is unavailable."))?
             .join("lib")
             .join(name),
     };
     if !path.is_absolute() || !path.is_file() {
         bail!(
-            "{name} fehlt oder hat keinen gültigen absoluten Pfad. Bitte das vollständige Release mit dem lib-Unterordner entpacken."
+            "{name} is missing or its path is invalid. Extract the full release, including the lib folder."
         );
     }
     Ok(path)

@@ -90,7 +90,7 @@ impl NativePlayer {
             })?;
         ready
             .recv_timeout(Duration::from_secs(15))
-            .context("Die Audio-Engine antwortet nicht.")?
+            .context("The audio engine is not responding.")?
             .map_err(|e| anyhow!(e))?;
         Ok(Self(Arc::new(Inner {
             tx,
@@ -103,12 +103,12 @@ impl NativePlayer {
         self.0
             .tx
             .send(command)
-            .map_err(|_| anyhow!("Die Audio-Engine ist beendet."))
+            .map_err(|_| anyhow!("The audio engine has stopped."))
     }
     pub fn load(&self, id: &str, position: f64) -> Result<u64> {
         crate::input::video_id(id)?;
         if !position.is_finite() {
-            bail!("Ungültige Wiedergabeposition.");
+            bail!("Invalid playback position.");
         }
         let generation = self.0.generation.fetch_add(1, Ordering::AcqRel) + 1;
         self.send(Command::Load(generation, id.into(), position.max(0.)))?;
@@ -126,14 +126,14 @@ impl NativePlayer {
     }
     pub fn seek(&self, seconds: f64) -> Result<()> {
         if !seconds.is_finite() || seconds < 0. {
-            bail!("Ungültige Wiedergabeposition.");
+            bail!("Invalid playback position.");
         }
         let generation = self.0.generation.load(Ordering::Acquire);
         self.send(Command::Seek(generation, Seek::Absolute(seconds)))
     }
     pub fn seek_by(&self, generation: u64, seconds: f64) -> Result<()> {
         if !seconds.is_finite() {
-            bail!("Ungültige Sprungweite.");
+            bail!("Invalid seek interval.");
         }
         self.send(Command::Seek(generation, Seek::Relative(seconds)))
     }
@@ -194,10 +194,10 @@ impl Mpv {
             )
         }
         .map(Library::from)
-        .context("libmpv konnte nicht geladen werden.")?;
+        .context("Could not load libmpv.")?;
         #[cfg(not(windows))]
         let library =
-            unsafe { Library::new(dll) }.context("libmpv konnte nicht geladen werden.")?;
+            unsafe { Library::new(dll) }.context("Could not load libmpv.")?;
         unsafe {
             let create = *library.get::<unsafe extern "C" fn() -> Handle>(b"mpv_create\0")?;
             let initialize =
@@ -216,7 +216,7 @@ impl Mpv {
             };
             mpv.ctx = create();
             if mpv.ctx.is_null() {
-                bail!("libmpv konnte nicht initialisiert werden.");
+                bail!("Could not initialize libmpv.");
             }
             for (name, value) in [
                 ("config", "no"),
@@ -280,7 +280,7 @@ impl Mpv {
     fn check(&self, code: c_int) -> Result<()> {
         if code < 0 {
             bail!(
-                "Audio-Engine: {}",
+                "Audio engine: {}",
                 unsafe { CStr::from_ptr((self.error)(code)) }.to_string_lossy()
             );
         }
@@ -289,7 +289,7 @@ impl Mpv {
     fn set_option(&self, name: &str, value: &str) -> Result<()> {
         let (n, v) = (CString::new(name)?, CString::new(value)?);
         self.check(unsafe { (self.option)(self.ctx, n.as_ptr(), v.as_ptr()) })
-            .with_context(|| format!("Audio-Option {name}"))
+            .with_context(|| format!("Audio option {name}"))
     }
     fn set(&self, name: &str, value: &str) -> Result<()> {
         let (n, v) = (CString::new(name)?, CString::new(value)?);
@@ -339,7 +339,7 @@ impl Mpv {
             .as_array()
             .and_then(|a| a.first())
             .and_then(|v| v["id"].as_i64())
-            .ok_or_else(|| anyhow!("Der Titel konnte nicht geladen werden."))
+            .ok_or_else(|| anyhow!("Could not load this track."))
     }
 }
 impl Drop for Mpv {
@@ -463,7 +463,7 @@ fn playback_loop(mpv: Mpv, rx: mpsc::Receiver<Command>, shared: Arc<Mutex<Playba
                         state.state = PlaybackState::Ended;
                     } else if end.reason == 4 {
                         state.state = PlaybackState::Error;
-                        state.error = Some("YouTube konnte den Titel nicht bereitstellen. Bitte erneut versuchen oder einen anderen Titel wählen.".into());
+                        state.error = Some("YouTube could not play this track. Try again or choose another track.".into());
                     }
                 }
             }

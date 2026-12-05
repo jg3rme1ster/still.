@@ -1,7 +1,7 @@
 //! Ordered persistence and file-dialog work, independent of the GPUI runtime.
 use crate::{
     app::AppState,
-    model::{Library, LibraryNavigation, Mutation, Settings},
+    model::{Library, LibraryNavigation, Mutation, Settings, count_label},
 };
 use anyhow::Result;
 use std::{
@@ -63,7 +63,7 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
             }
             if link_state.refresh_link(&id, &link_stop).is_err() && manual {
                 let _ = notices.send(WorkResult::Notice(
-                    "Link gespeichert. Videodaten derzeit nicht abrufbar.".into(),
+                    "Link saved. Video details are currently unavailable.".into(),
                 ));
             }
         }
@@ -81,7 +81,7 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
                         .iter()
                         .any(|video| video.id == id && video.blocked)
                     {
-                        let _ = out.send(WorkResult::Notice("Link gespeichert. Der Titel ist gesperrt und unter „Entfernte anzeigen“ sichtbar.".into()));
+                        let _ = out.send(WorkResult::Notice("Link saved. This track is blocked. You can find it under “Show removed”.".into()));
                     }
                     let _ = links.send(id);
                     Ok(WorkResult::Library(library))
@@ -133,7 +133,7 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
                         .channels
                         .iter()
                         .find(|c| c.id == id)
-                        .ok_or_else(|| anyhow::anyhow!("Kanal nicht mehr vorhanden."))?;
+                        .ok_or_else(|| anyhow::anyhow!("This channel is no longer available."))?;
                     Ok(WorkResult::Library(state.mutate(
                         Mutation::UpdateChannel {
                             id,
@@ -148,7 +148,7 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
                         .playlists
                         .iter()
                         .find(|playlist| playlist.id == id)
-                        .ok_or_else(|| anyhow::anyhow!("Playlist nicht mehr vorhanden."))?;
+                        .ok_or_else(|| anyhow::anyhow!("This playlist is no longer available."))?;
                     // Renaming must preserve legacy rules even though the UI
                     // no longer exposes category or playlist-type controls.
                     Ok(WorkResult::Library(state.mutate(
@@ -190,7 +190,7 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
                 }
                 Work::Import => {
                     let file = rfd::FileDialog::new()
-                        .set_title("Playlists importieren")
+                        .set_title("Import playlists")
                         .add_filter("Playlists", &["json", "m3u", "m3u8"])
                         .pick_file();
                     match file {
@@ -200,15 +200,16 @@ pub(super) fn worker(state: AppState) -> (mpsc::Sender<Work>, mpsc::Receiver<Wor
                 }
                 Work::Export(id) => {
                     let mut dialog = rfd::FileDialog::new()
-                        .set_title("Playlists exportieren")
-                        .add_filter("still. Playlists", &["json"])
+                        .set_title("Export playlists")
+                        .add_filter("still. playlists", &["json"])
                         .set_file_name("still-playlists.json");
                     if id.is_some() {
-                        dialog = dialog.add_filter("M3U8 Playlist", &["m3u8"]);
+                        dialog = dialog.add_filter("M3U8 playlist", &["m3u8"]);
                     }
                     if let Some(path) = dialog.save_file() {
                         let count = state.export_playlists(&path, id.as_deref())?;
-                        Ok(WorkResult::Notice(format!("{count} Playlists exportiert")))
+                        let label = count_label(count as u64, "playlist");
+                        Ok(WorkResult::Notice(format!("Exported {label}")))
                     } else {
                         Ok(WorkResult::Done)
                     }

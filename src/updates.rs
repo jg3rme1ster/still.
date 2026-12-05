@@ -47,11 +47,11 @@ fn version(value: &str) -> Result<[u32; 3]> {
     let mut parts = value.split('.');
     let mut result = [0; 3];
     for number in &mut result {
-        let part = parts.next().context("Versionsnummer unvollständig.")?;
-        *number = part.parse().context("Ungültige Versionsnummer.")?;
-        ensure!(part == number.to_string(), "Ungültige Versionsnummer.");
+        let part = parts.next().context("Incomplete version number.")?;
+        *number = part.parse().context("Invalid version number.")?;
+        ensure!(part == number.to_string(), "Invalid version number.");
     }
-    ensure!(parts.next().is_none(), "Ungültige Versionsnummer.");
+    ensure!(parts.next().is_none(), "Invalid version number.");
     Ok(result)
 }
 
@@ -65,7 +65,7 @@ impl GithubRelease {
             return Ok(None);
         }
         let mut assets = self.assets.into_iter().filter(|a| a.name == "release.zip");
-        let asset = assets.next().context("release.zip fehlt auf GitHub.")?;
+        let asset = assets.next().context("The GitHub release is missing release.zip.")?;
         let url = format!(
             "{REPOSITORY}/releases/download/{}/release.zip",
             self.tag_name
@@ -74,15 +74,15 @@ impl GithubRelease {
             assets.next().is_none()
                 && asset.state == "uploaded"
                 && asset.browser_download_url == url,
-            "Das Release enthält kein eindeutiges Windows-Paket."
+            "The release must contain one matching Windows package."
         );
-        ensure!((1..=MAX_ZIP).contains(&asset.size), "Ungültige Paketgröße.");
+        ensure!((1..=MAX_ZIP).contains(&asset.size), "Invalid package size.");
         let digest = asset
             .digest
             .as_deref()
             .and_then(|d| d.strip_prefix("sha256:"))
             .filter(|d| d.len() == 64 && d.bytes().all(|c| c.is_ascii_hexdigit()))
-            .context("GitHub hat keine gültige SHA-256-Prüfsumme geliefert.")?;
+            .context("GitHub did not provide a valid SHA-256 checksum.")?;
         Ok(Some(Package {
             version: next.into(),
             url,
@@ -108,7 +108,7 @@ fn client() -> Result<reqwest::Client> {
             {
                 attempt.follow()
             } else {
-                attempt.error("Unerwartete GitHub-Weiterleitung.")
+                attempt.error("Unexpected GitHub redirect.")
             }
         }))
         .build()?)
@@ -117,7 +117,7 @@ fn client() -> Result<reqwest::Client> {
 async fn latest() -> Result<Option<Package>> {
     let slug = REPOSITORY
         .strip_prefix("https://github.com/")
-        .context("Ungültige GitHub-Adresse.")?;
+        .context("Invalid GitHub repository URL.")?;
     let response = client()?
         .get(format!(
             "https://api.github.com/repos/{slug}/releases/latest"
@@ -126,16 +126,16 @@ async fn latest() -> Result<Option<Package>> {
         .timeout(Duration::from_secs(18))
         .send()
         .await
-        .map_err(|_| anyhow::anyhow!("GitHub ist gerade nicht erreichbar."))?;
+        .map_err(|_| anyhow::anyhow!("GitHub is currently unreachable."))?;
     match response.status().as_u16() {
         200 => response
             .json::<GithubRelease>()
             .await
-            .context("Ungültige GitHub-Antwort.")?
+            .context("Invalid response from GitHub.")?
             .newer(VERSION),
-        404 => bail!("Auf GitHub ist noch kein stabiles Release verfügbar."),
-        403 | 429 => bail!("GitHub begrenzt die Abfragen. Bitte später erneut prüfen."),
-        status => bail!("GitHub meldet HTTP {status}."),
+        404 => bail!("No stable release is available on GitHub yet."),
+        403 | 429 => bail!("GitHub is limiting requests. Try again later."),
+        status => bail!("GitHub returned HTTP {status}."),
     }
 }
 
@@ -149,7 +149,7 @@ fn helper(mode: &str, install: &Path) -> Result<Command> {
     } as usize;
     ensure!(
         length > 0 && length < system.len(),
-        "Windows-Systemordner nicht verfügbar."
+        "The Windows system folder is unavailable."
     );
     let shell = PathBuf::from(OsString::from_wide(&system[..length]))
         .join(r"WindowsPowerShell\v1.0\powershell.exe");
@@ -173,10 +173,10 @@ fn helper(mode: &str, install: &Path) -> Result<Command> {
 fn checked(command: &mut Command) -> Result<()> {
     let output = command
         .output()
-        .context("Windows-Updatehelfer konnte nicht starten.")?;
+        .context("Could not start the Windows update helper.")?;
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr);
-        bail!("Update fehlgeschlagen: {}", detail.trim());
+        bail!("Update failed: {}", detail.trim());
     }
     Ok(())
 }
@@ -186,9 +186,9 @@ fn install_dir() -> Result<PathBuf> {
     ensure!(
         exe.file_name()
             .is_some_and(|s| s.eq_ignore_ascii_case("still-radio.exe")),
-        "Zum Aktualisieren still-radio.exe aus dem entpackten Release starten."
+        "To update, start still-radio.exe from the extracted release."
     );
-    Ok(exe.parent().context("Programmordner fehlt.")?.to_owned())
+    Ok(exe.parent().context("The program folder is missing.")?.to_owned())
 }
 
 /// A pending transaction is recovered before SQLite, the player or its DLLs are opened.
@@ -208,7 +208,7 @@ async fn prepare(package: Package) -> Result<TempDir> {
     let stage = tempfile::Builder::new()
         .prefix(".still-update-")
         .tempdir_in(&root)
-        .context("Der Programmordner ist nicht beschreibbar.")?;
+        .context("The program folder is read-only.")?;
     let mut response = client()?
         .get(&package.url)
         .timeout(Duration::from_secs(360))
@@ -222,11 +222,11 @@ async fn prepare(package: Package) -> Result<TempDir> {
         bytes += chunk.len() as u64;
         ensure!(
             bytes <= package.size,
-            "Das Paket ist größer als von GitHub angegeben."
+            "The download exceeds the size reported by GitHub."
         );
         file.write_all(&chunk)?;
     }
-    ensure!(bytes == package.size, "Download unvollständig.");
+    ensure!(bytes == package.size, "The download is incomplete.");
     file.sync_all()?;
     drop(file);
     checked(
@@ -305,7 +305,7 @@ impl Updates {
     /// Only explicit installation hands off the verified directory. Dropping it earlier cleans partial downloads.
     pub fn launch(&mut self) -> Result<()> {
         let Status::Ready(stage) = &self.status else {
-            bail!("Kein Update vorbereitet.")
+            bail!("No update is ready to install.")
         };
         helper("install", &install_dir()?)?
             .env("STILL_UPDATE_STAGE", stage.path())
@@ -325,7 +325,7 @@ impl Updates {
                 Ok(Ok(status)) => status,
                 Ok(Err(message)) => Status::Failed(message),
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    Status::Failed("Updateprüfung unterbrochen.".into())
+                    Status::Failed("The update check was interrupted.".into())
                 }
                 Err(mpsc::TryRecvError::Empty) => return false,
             };
@@ -361,6 +361,8 @@ mod tests {
 
     #[test]
     fn stable_versions_compare_numerically_without_downgrades() {
+        assert!(release("v0.0.13").newer("0.0.12").unwrap().is_some());
+        assert!(release("v0.0.13").newer("0.0.13").unwrap().is_none());
         assert!(release("v0.0.12").newer("0.0.9").unwrap().is_some());
         assert!(release("0.1.0").newer("0.0.99").unwrap().is_some());
         assert!(release("v0.0.11").newer("0.0.12").unwrap().is_none());
