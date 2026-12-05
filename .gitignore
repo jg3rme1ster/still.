@@ -1,7 +1,7 @@
 /target/
 /lib/
 /data/
-/bookmark-quellen.json
+/bookmark-*.json
 /.still-update-*/
 /.still-update.pending
 /still-radio.exe

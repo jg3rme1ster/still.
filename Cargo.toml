@@ -1,8 +1,8 @@
 [package]
 name = "still-radio"
-version = "0.0.12"
+version = "0.0.13"
 repository = "https://github.com/jg3rme1ster/still."
-description = "Ein persönlicher YouTube-Radioplayer mit Kanälen, Livestreams und eigenen Playlists"
+description = "A personal YouTube radio player with channels, live stations and custom playlists"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"

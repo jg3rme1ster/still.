@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "checked_on": "2026-11-16",
+  "basis": "Eight channel bookmarks and 14 additional publishers identified from 32 unique videos using YouTube oEmbed author_url and author_name. The original style assignments were based on the supplied bookmark titles.",
+  "categories": [
+    {"id": "cozy-lofi", "name": "Cozy Lo-fi", "description": "Quiet lo-fi beats for work and winding down."},
+    {"id": "cyberpunk-coding", "name": "Cyberpunk Coding", "description": "Dark electronic music with a cyberpunk atmosphere for coding."},
+    {"id": "retro-nightdrive", "name": "Retro Nightdrive", "description": "Synthwave, retrowave and vaporwave for late-night drives."},
+    {"id": "deep-space", "name": "Deep Space", "description": "Space, science fiction and atmospheric synthesizers."},
+    {"id": "focus-flow", "name": "Focus Flow", "description": "A steady pulse for long sessions of focused work."},
+    {"id": "neon-rain", "name": "Neon Rain", "description": "Rain, neon-lit streets and quiet soundscapes."},
+    {"id": "phonk-wave", "name": "Phonk & Wave", "description": "Chill phonk and wave for late-night drives."},
+    {"id": "techno-trance", "name": "Techno & Trance", "description": "Melodic techno and progressive trance."}
+  ],
+  "channels": [
+    {"name": "Lofi Claude", "url": "https://www.youtube.com/@loficlaude", "category": "cozy-lofi", "source": "direct_bookmark", "enabled": true},
+    {"name": "Lofi Girl", "url": "https://www.youtube.com/@LofiGirl", "category": "cozy-lofi", "source": "direct_bookmark", "enabled": true},
+    {"name": "VIBE MOTORS", "url": "https://www.youtube.com/@VIBE_MOTORS", "category": "cyberpunk-coding", "source": "direct_bookmark_and_oembed", "enabled": true},
+    {"name": "SoundFlow Lab", "url": "https://www.youtube.com/@soundflow_lab", "category": "cyberpunk-coding", "source": "direct_bookmark_and_oembed", "enabled": true},
+    {"name": "Cyberpunk Coding Music", "url": "https://www.youtube.com/@Cyberpunk_Coding_Music", "category": "cyberpunk-coding", "source": "direct_bookmark", "enabled": true},
+    {"name": "ORBITAL FLOW", "url": "https://www.youtube.com/@ORBITAL_FLOW_FM", "category": "deep-space", "source": "direct_bookmark", "enabled": true},
+    {"name": "Sci-Fi Nexus X", "url": "https://www.youtube.com/@Sci-Fi_Nexus", "category": "deep-space", "source": "direct_bookmark", "enabled": true},
+    {"name": "Neoncore FM", "url": "https://www.youtube.com/@NeoncoreFM", "category": "cyberpunk-coding", "source": "direct_bookmark_and_oembed", "enabled": true},
+    {"name": "Midnight Animus", "url": "https://www.youtube.com/@AnimusSynths", "category": "retro-nightdrive", "source": "video_oembed", "enabled": true},
+    {"name": "Casey Digital", "url": "https://www.youtube.com/@CaseyDigitalMusic", "category": "deep-space", "source": "video_oembed", "enabled": true},
+    {"name": "Vyora Sound", "url": "https://www.youtube.com/@Vyora_Sound", "category": "techno-trance", "source": "video_oembed", "enabled": true},
+    {"name": "Claude", "url": "https://www.youtube.com/@claude", "category": "cozy-lofi", "source": "video_oembed", "enabled": false, "note": "The Claude FM bookmark belongs to @claude. This channel also publishes product videos, so it starts with indexing turned off. @loficlaude has its own entry."},
+    {"name": "Lofi Zen", "url": "https://www.youtube.com/@LofiZenSpot", "category": "cozy-lofi", "source": "video_oembed", "enabled": true},
+    {"name": "Cyber Sound Lab", "url": "https://www.youtube.com/@Cybersound_Lab", "category": "cyberpunk-coding", "source": "video_oembed", "enabled": true},
+    {"name": "No Distractions", "url": "https://www.youtube.com/@No_Distractions1", "category": "focus-flow", "source": "video_oembed", "enabled": true},
+    {"name": "Moebius FM", "url": "https://www.youtube.com/@moebiusfm", "category": "retro-nightdrive", "source": "video_oembed", "enabled": true},
+    {"name": "NULL SHIFT", "url": "https://www.youtube.com/@N0LLshift", "category": "cyberpunk-coding", "source": "video_oembed", "enabled": true},
+    {"name": "YAMI FM", "url": "https://www.youtube.com/@YAMIFM", "category": "phonk-wave", "source": "video_oembed", "enabled": true},
+    {"name": "Enter Flow Music", "url": "https://www.youtube.com/@EnterFlowMusic", "category": "focus-flow", "source": "video_oembed", "enabled": true},
+    {"name": "Epix Ambience", "url": "https://www.youtube.com/@EPIXASMR", "category": "neon-rain", "source": "video_oembed", "enabled": true},
+    {"name": "Night Console", "url": "https://www.youtube.com/@NightConsoleMusic", "category": "focus-flow", "source": "video_oembed", "enabled": true},
+    {"name": "Neon Drift Studio", "url": "https://www.youtube.com/@Neon_Drift_Studio", "category": "retro-nightdrive", "source": "video_oembed", "enabled": true}
+  ],
+  "import_notes": [
+    "This file contains channel sources. Individual videos, radio parameters and articles were filtered out.",
+    "The Lofi Girl website bookmark was merged with its YouTube channel.",
+    "The legacy channel styles are defaults. Older libraries and imported playlists can have their own assignments.",
+    "New libraries obtain their first video index by refreshing these sources."
+  ]
+}

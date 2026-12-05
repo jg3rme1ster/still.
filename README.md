@@ -1,105 +1,84 @@
-# still. 0.0.12
+# still. 0.0.13
 
-Ein persönlicher YouTube-Radioplayer für Windows x64. Die Oberfläche wird mit GPUI 0.2.2 direkt in Rust gezeichnet. libmpv lädt Audio und Video gemeinsam; SQLite speichert Kanäle, Playlists und persönliche Einstellungen. Für die Oberfläche werden weder ein Browser noch WebView2 benötigt.
+still. is a portable YouTube radio player for Windows x64. Keep a live station playing from the system tray, browse the videos from your favorite channels, or build a playlist in your own order. The player runs natively in Rust with GPUI, libmpv and SQLite.
 
-## Starten und bestehende Daten übernehmen
+## Download and start
 
-Das vollständige Release in einen beschreibbaren Ordner entpacken und `still-radio.exe` starten. Der mitgelieferte Ordner `lib` mit `libmpv-2.dll`, `yt-dlp.exe` und `deno.exe` muss neben der EXE bleiben. Deno unterstützt die YouTube-Auflösung durch yt-dlp. Eine separate Installation von Python, ffmpeg oder WebView2 ist nicht erforderlich. Das Paket enthält ausschließlich die EXE und diese drei Laufzeitdateien, keine Anleitung, Prüfberichte, Release-Infos oder Hashdateien.
+1. Download **release.zip** from [GitHub Releases](https://github.com/jg3rme1ster/still./releases/latest).
+2. Extract the entire archive into a folder you can write to.
+3. Start `still-radio.exe`. Keep the included `lib` folder next to it.
 
-Die Windows-x64-Ausgabe findest du unter [GitHub Releases](https://github.com/jg3rme1ster/still./releases/latest). Die App verwendet standardmäßig `data` neben der EXE. Mit `STILL_DATA_DIR` kannst du einen anderen Datenordner wählen.
-
-Der Quellcode von still. steht unter der [Apache-Lizenz 2.0](LICENSE).
+The release includes the player, `libmpv-2.dll`, `yt-dlp.exe` and `deno.exe`. Deno helps yt-dlp resolve YouTube videos. The package runs without a separate Python, ffmpeg or WebView2 installation. By default, the player stores your library in a `data` folder next to the executable. Set `STILL_DATA_DIR` to use another location.
 
 ### Updates
 
-Ab 0.0.12 prüft still. beim Start und anschließend täglich die stabilen GitHub Releases. Unter **Optionen** kannst du die Prüfung jederzeit wiederholen. **Installieren & neu starten** lädt das vollständige Paket, vergleicht seine SHA-256-Prüfsumme mit GitHub und prüft die vier Programmdateien. Erst dann speichert still. die Wiedergabeposition und startet neu. Die Installation verwendet Windows PowerShell und benötigt Schreibzugriff auf den Programmordner. Bibliothek, API-Schlüssel und Playlists bleiben in deinem Datenordner.
+Since 0.0.12, still. checks GitHub for stable releases on startup and once a day while it is running. Open **Settings → Check for updates** to check manually. When a release is available, **Install & restart** downloads it, verifies its size and SHA-256 checksum against GitHub, and checks the four program files. The player then saves its playback position, installs the update, and restarts. The updater uses Windows PowerShell and needs write access to the program folder.
 
-Für den ersten Wechsel von 0.0.11 die laufende App über das Tray beenden und `still-radio.exe` sowie `lib` aus dem entpackten Release in den vorhandenen Programmordner kopieren. So ist der Updater beim nächsten Start verfügbar.
+If you have 0.0.12, open the settings tab at the bottom right and use the install-and-restart action to switch to the English interface. For 0.0.11 or earlier, quit still. from the tray and copy the new executable and `lib` folder into your existing program folder. Both methods keep your library, playlists and settings in place.
 
-Für eine neue Veröffentlichung den Quellstand mit `v<Version>` taggen und das getestete `release.zip` als Asset eines stabilen GitHub Releases hochladen. Im ZIP liegen die EXE und der Ordner `lib` unter `LoFi-Radioplayer_<Version>/`. Die Versionsnummer im Tag, im Ordnernamen und in der EXE muss übereinstimmen. Das als **Latest** veröffentlichte Release wird den Playern angeboten.
+## Player and system tray
 
-Bestehende Bibliotheken bleiben lesbar. Ein älteres `webview`-Profil wird von der nativen Oberfläche nicht benötigt; es wird beim Start nicht eigenmächtig gelöscht. Bei einer neuen Bibliothek ist die Videoanzeige zunächst ausgeblendet. Bereits gespeicherte Einstellungen werden übernommen.
+The compact player has four tabs at the bottom: **Player**, **Library**, **Playlists** and **Settings**. Switch to the full window when you need more room. The compact and full layouts target 430 × 820 and 1180 × 820 respectively and fit within the monitor’s work area. Drag the app header to move the window.
 
-## Fenster, Tray und Wiedergabe
+- **Hover over the tray icon** for a compact preview. Moving the pointer away hides it. Click the icon to pin the player open and click again to hide it. Returning from the full window puts the compact player above the tray icon, within the screen edges.
+- **Right-click the icon** to open either view, play or pause, skip tracks, or quit. Windows draws the tray menu using its system colors and high-contrast settings. The header’s tray button and Alt+F4 hide the window. Opening still. again with the same data folder brings back the running instance.
+- **Select a track** to start its queue. Browse the library while it plays. The compact player shows the queue below the current track. The full window displays it alongside the player. When shuffle is off, the next track is at the top. The transport controls stay in place, and the other compact tabs have a mini player.
+- **Toggle the camera** to switch between the video and the animated record. Audio and video load together, so switching preserves the position and pause state. The record and equalizer animate at up to 24 frames per second and rest while paused, hidden or when Windows animations are off.
+- **Hover over the video or record** to seek back or forward 15 seconds. The left and right controls also work while paused. For live streams, the seek bar is disabled and the seek controls are hidden.
+- **Use the share icon** beside the camera to open the current video on YouTube. Click outside a track or channel dialog to dismiss it.
 
-Die kompakte Ansicht bietet vier untere Tabs: **Player**, **Bibliothek**, **Playlists** und **Optionen**. Über den Umschalter ist die Vollansicht erreichbar. Die native Fensterleiste entfällt; die freie Fläche im App-Kopf dient zum Verschieben. Die vorgesehenen Inhaltsgrößen sind 430 × 820 beziehungsweise 1180 × 820; sie werden auf den verfügbaren Monitorarbeitsbereich begrenzt. Listen scrollen innerhalb der Oberfläche.
+New libraries start with video hidden. Existing libraries keep their preferences. Older WebView profiles can remain in place.
 
-Hover über dem Tray-Symbol öffnet eine kompakte Vorschau ohne Fokuswechsel. Ein Klick hält sie offen, ein weiterer blendet sie aus. Beim Wechsel von der Vollansicht in den Kompaktmodus erscheint das Fenster wieder mittig über dem Tray-Symbol. Am Monitorrand bleibt es vollständig im Arbeitsbereich. Bei verborgenem Symbol orientiert es sich am Infobereich. Das Tray-Menü bietet beide Ansichten, Wiedergabe/Pause, vorherigen und nächsten Titel sowie **Beenden**. Der Tray-Button im App-Kopf blendet das Fenster aus; auch ein Schließbefehl wie Alt+F4 verbirgt die App im Infobereich. Ein zweiter Start mit demselben Datenordner aktiviert die bestehende Instanz.
+## Library, channels and radio
 
-Das Tray-Kontextmenü folgt unabhängig vom App-Design dem Windows-Hell-/Dunkelmodus. Windows zeichnet das Menü vollständig selbst; Schrift, Abstände, Rundungen und Bedienung bleiben unverändert. Ein lokaler Adapter aktiviert lediglich die native Theme-Unterstützung für diesen Prozess und das Tray-Fenster. Hoher Kontrast bleibt berücksichtigt; fehlen die erforderlichen Windows-Funktionen, bleibt die normale Systemdarstellung erhalten. Es wird keine systemweite Design-Einstellung verändert.
+A new library contains the 22 channel sources in `channels.json`. Refresh the channels to populate the library. It starts without demo tracks or automatically generated playlists. The mixed-content `@claude` channel starts with indexing turned off. `@loficlaude` is a separate source.
 
-Audio läuft unabhängig von der gewählten Seite und dem sichtbaren Fenster. Im kompakten Player steht die Warteschlange unter dem aktuellen Titel. In der Vollansicht steht sie auf der Playerseite neben dem Wiedergabebereich. Die Liste lässt sich scrollen. Ein Klick spielt den gewählten Eintrag. Ohne Zufallswiedergabe steht der nächste Titel oben. Weiteres Stöbern in der Bibliothek behält die gestartete Auswahl bei. Die Wiedergabesteuerung bleibt am unteren Rand erreichbar. Auf anderen kompakten Seiten ist ein Mini-Player verfügbar.
+**Library → Channels** shows channels with available tracks. Click a row to open the channel and a track to play it. Starred channels appear first, with alphabetical order inside each group. In a channel, the sort button cycles through **Newest first**, **Oldest first**, **A–Z** and **Z–A**. Time-based sorting uses the YouTube publication date and puts unknown dates last. The refresh icon beside the star indexes that channel.
 
-Video wird immer mitgeladen. Beim Ein- und Ausblenden bleiben Wiedergabeposition und Pausenstatus erhalten. In der Schallplattenansicht dreht sich die Platte mit dem Label „still.“, unten rechts bewegen sich die Equalizer-Balken. Beide Animationen teilen sich einen Takt von höchstens 24 Bildern pro Sekunde. Bei Pause, ausgeblendetem Fenster oder deaktivierten Windows-Animationen ruhen sie.
+Channels, tracks, individual videos and radio stations scroll continuously. The search field stays at the top. Channel search matches channel names and track titles. Inside a channel it searches that channel’s titles. Use **×** to clear a query. Each list remembers its search, scroll position and **Show removed** setting across navigation and restarts. The three-dot menu can open a channel or track on YouTube.
 
-Bewege die Maus über das Video oder die Schallplatte, um die runden **15-Sekunden-Pfeile** einzublenden. Links neben der Platte springst du zurück, rechts daneben vor. Auch im Videobild sitzen die Pfeile an den Seiten. Das funktioniert ebenso bei Pause. Bei Livestreams bleiben die Pfeile verborgen und der Fortschrittsbalken ist grau. Der Player erkennt den Livestatus auch bei direkt geöffneten Links. Ein Klick neben einen Bearbeitungsdialog schließt ihn.
+**Settings → Manage channels** lists all sources, including empty channels. Use **+** to add one. Each channel has actions to refresh it, include it in a full refresh, or remove it. Turning indexing off keeps existing tracks available. Removing a channel clears its indexed metadata and associated playlist references. Videos you explicitly saved or imported stay in your library.
 
-Das Teilen-Symbol links neben der Kamera öffnet den aktuellen Titel auf YouTube im Standardbrowser. Unter **Bibliothek → Einzelvideos → +** kannst du einen Videolink mit **Abspielen** direkt starten oder mit **Speichern** zur Bibliothek hinzufügen. Private, gelöschte, regional oder durch Anmeldung eingeschränkte Inhalte können die Wiedergabe verhindern. Dafür zeigt der Player eine Fehlermeldung an.
+**Library → Individual videos → +** accepts a public YouTube link. Choose **Play** to listen immediately or **Save** to keep it without interrupting playback. Links to the same video resolve to a single entry. Known titles are available immediately. For new links, yt-dlp fetches the title, duration and live status in the background. If YouTube is unavailable, the player keeps the video ID and retries when the link is added again or the app restarts.
 
-## Bibliothek, Kanäle und Radio
+**Library → Radio** contains streams that were live at the last refresh. Click a station to play it and click again to pause or resume. Scheduled streams and recorded mixes are excluded. YouTube can restrict playback when it requires sign-in or when a video is private, deleted or region-restricted.
 
-Kanäle, Kanaltitel, Einzelvideos und Radiosender lassen sich durchgehend scrollen. Beim Zurückkehren öffnet die Bibliothek die letzte Ansicht. Jede Liste und jeder Kanal merkt sich Suchtext, Sichtbarkeit entfernter Titel und Scrollposition, auch nach einem Neustart. Die Suchleiste bleibt oben stehen. Im geöffneten Kanal findet sie Teilbegriffe im Videotitel. Mit **×** rechts im Feld leerst du die Suche. In der Kanalübersicht findet sie auch Kanäle anhand eines enthaltenen Titels. Im Drei-Punkte-Menü öffnet **Auf YouTube öffnen** den jeweiligen Kanal oder Titel im Standardbrowser.
+## Playlists and favorites
 
-Neue Bibliotheken beginnen mit den 22 Kanalquellen aus `kanaele-und-kategorien.json`. Es werden keine Demovideos oder automatischen Playlists angelegt. Der gemischte Kanal `@claude` ist zunächst vom gemeinsamen Abgleich ausgenommen; `@loficlaude` ist eine separate Quelle. Kategorien sind aus der Oberfläche entfernt; ältere Zuordnungen bleiben ausschließlich für die Kompatibilität vorhandener Daten und Playlistdateien erhalten.
+Create a playlist, add tracks and put them in the order you want. A track can belong to several playlists. Removing it from one playlist leaves its other entries intact. **Favorites** appears automatically when at least one available track has a filled heart. Removing the last favorite hides the playlist.
 
-Die Bibliothek zeigt nur Kanäle mit verfügbaren Titeln. Entfernte, gesperrte und erst geplante Titel zählen nicht mit. Beim Überfahren leuchtet die ganze Kanal- oder Titelzeile auf. Ein Klick öffnet den Kanal oder spielt den Titel ab. Stern und Drei-Punkte-Menü lassen sich unabhängig davon bedienen. Unter **Optionen → Kanäle verwalten** bleiben alle Quellen erreichbar, auch noch leere Kanäle. Dort können sie hinzugefügt, einzeln indexiert oder entfernt werden. Ihre Aktivierung steuert die Teilnahme am Gesamtabgleich; bereits indexierte Titel bleiben bei deaktivierter Indexierung verfügbar.
+Use a track’s menu to add it to a playlist, remove it from the library, or restore it under **Show removed**. These choices survive reindexing and metadata expiry. Imported or older smart playlists retain their rules when renamed. Older libraries migrate custom lists and only remove the unmodified category playlists generated by early versions. Legacy category assignments remain available for playlist-file compatibility.
 
-Ein Klick auf den Stern markiert einen Kanal als Favoriten. Markierte Kanäle stehen oben, innerhalb beider Gruppen gilt die alphabetische Reihenfolge. Im geöffneten Kanal schaltet ein einziger Button durch **↓ Neueste zuerst**, **↑ Älteste zuerst**, **↑ A–Z** und **↓ Z–A**. Die App merkt sich die Auswahl. Beide Zeitsortierungen verwenden das Veröffentlichungsdatum auf YouTube. Titel ohne bekanntes Datum stehen jeweils am Ende. Das Aktualisieren-Symbol neben dem Stern gleicht den geöffneten Kanal ab. Beim schlüssellosen Abgleich verwendet still. die von YouTube gelieferten ungefähren Veröffentlichungszeiten und bei Gleichstand die Position in der Kanalliste.
+### Import and export
 
-Unter **Bibliothek → Einzelvideos → +** speicherst du einen YouTube-Videolink. Die laufende Wiedergabe läuft weiter. Unterschiedliche Links zum selben Video ergeben einen Eintrag. Einzeln gespeicherte Videos bleiben auch nach dem Entfernen ihres Kanals erhalten. Vorhandene Kanaldaten erscheinen sofort. Bei neuen Links ergänzt yt-dlp Titel, Dauer und Livestatus im Hintergrund. Ist YouTube nicht erreichbar, bleibt der Link unter seiner Video-ID gespeichert. Ein erneutes Hinzufügen oder der nächste App-Start stößt den Abruf erneut an.
+Use **Import** and **Export** in the Playlists tab. The overview exports all playlists to JSON. An individual playlist can also be saved as M3U8.
 
-Buttons sind rahmenlos. **+** steht für Hinzufügen, das kreisförmige Pfeilsymbol für Indexieren und die rote Mülltonne für Entfernen. Die Kanalverwaltung bündelt zusätzliche Aktionen in einem eigenen Dialog.
+| Format | Contents |
+| --- | --- |
+| JSON | One or more playlists with names, types, manual order, smart rules, exclusions and track snapshots. |
+| M3U8 or M3U | One ordered list with a name, track titles, durations and public YouTube links. |
 
-**Bibliothek → Radio** enthält die beim letzten Abgleich als laufend erkannten Streams. Ein Sender hat dieselbe Zeile wie ein Video. Ein Klick auf die Senderzeile startet den Stream. Ein weiterer Klick pausiert ihn oder setzt ihn fort. Der Livestatus wird beim Indexieren aktualisiert.
+The JSON format uses `"format": "still-playlists"` and `"version": 1`. Category names and stable YouTube video IDs travel with the file. API keys, cookies, temporary stream URLs, playback positions and local paths are excluded.
 
-Ein ausgefülltes Herz kennzeichnet einen favorisierten Titel. Einzelne Titel lassen sich einer Playlist hinzufügen, entfernen und wiederherstellen. Die Auswahl bleibt über erneute Indexierung und Cacheablauf hinweg gespeichert.
+Imports create new playlists in one transaction. Reimporting the same file creates another copy. Existing hide and block choices take precedence. Imported tracks play without a channel subscription, and imported favorites appear in Favorites. For a missing title, the player displays `YouTube · <video ID>`. A later channel refresh can supply newer metadata without losing the imported track.
 
-## Eigene Playlists
+Files must be UTF-8 and at most 8 MiB. JSON supports up to 100 playlists and 20,000 track or exclusion entries per file. The importer validates IDs, versions, fields and public links. M3U8 accepts HTTPS YouTube links or video IDs, keeps the first occurrence of a duplicate, and creates a manual playlist.
 
-Manuelle Playlists enthalten gezielt ausgewählte Titel in eigener Reihenfolge. Ein Titel kann in mehreren Listen stehen. Das Entfernen eines Playlist-Eintrags oder einer ganzen Playlist löscht keine anderen Bibliothekstitel.
+## Channel indexing
 
-**Favoriten** ist eine automatisch gepflegte Standardplaylist. Sie erscheint nur, solange mindestens ein verfügbarer Titel favorisiert ist, und verschwindet nach Entfernen des letzten Favoriten aus der Übersicht. Favoriten werden über das Herz am Titel oder Player verwaltet; die Standardplaylist braucht keine eigene Datenbankliste.
+**yt-dlp** is the default. It reads public channel metadata without a YouTube API key or browser session cookies. libmpv buffers media separately for playback.
 
-Neu angelegte Playlists sind manuell. Bereits vorhandene oder importierte Smart-Playlists bleiben kompatibel und behalten beim Umbenennen ihre bisherigen Regeln. Es gibt keine neue Kategorie- oder Regelauswahl in der Oberfläche. Beim Öffnen älterer Bibliotheken entfernt die bestehende einmalige Migration ausschließlich erkennbar unveränderte, früher automatisch erzeugte Kategorien-Playlists; eigene und bearbeitete Listen bleiben erhalten.
+The default limit is 200 entries per channel section. You can also choose 50, 1,000 or all entries. Indexing scans uploads and optionally the streams section. The full rescan removes the limit. Shorts have no separate indexing pass. Both modes compare YouTube IDs with the local library and count only newly found tracks. Hidden tracks stay hidden. The indexer revisits live and upcoming streams, missing dates and metadata near expiry as needed. Canceling stops the helper and keeps completed work. Hiding still. in the tray lets indexing continue.
 
-## Playlists importieren und exportieren
+For keyless indexing, YouTube sometimes supplies approximate publication dates. The player uses the source order to break ties. YouTube channel metadata expires after 30 days and is replenished on refresh. Favorites, playback positions, playlist references and imports are stored separately.
 
-Im Playlistbereich stehen **Importieren** und **Exportieren** zur Verfügung. Die Übersicht exportiert alle Playlists als JSON; eine einzelne Playlist kann auch als M3U8 gespeichert werden.
+To use the **YouTube Data API** instead, select it in Settings and enter your own YouTube Data API v3 key. Windows DPAPI encrypts the saved key for your Windows account. The player uses it only in API mode. That mode applies the upload limit per channel and makes a separate live-stream search, which uses additional API quota. If the stream search fails, regular uploads can still be indexed.
 
-| Format | Enthaltene Informationen |
-|---|---|
-| `.json` | Eine oder mehrere Playlists mit Namen, Typ, manueller Reihenfolge, Kategorie-Regel, Ausschlüssen und Titelsnapshot. |
-| `.m3u8` / `.m3u` | Eine flache Playlist mit Namen, Titeln, Dauer und öffentlichen YouTube-Links. Smart-Regeln und Kategoriezuordnungen werden nicht übertragen. |
+## Build and test
 
-Das JSON-Format trägt `"format": "still-playlists"` und `"version": 1`. Kategorien werden anhand ihrer Namen übertragen. Titel enthalten ausschließlich stabile YouTube-Video-IDs und beschreibende Angaben; API-Schlüssel, Cookies, temporäre Streamadressen, persönliche Hörpositionen und lokale Dateipfade werden nicht exportiert.
+The Windows build uses Rust for `x86_64-pc-windows-gnu`, MinGW-w64 with `gcc` and `windres`, and the Windows SDK shader compiler `fxc.exe`. Put the GNU tools on `PATH` and set `GPUI_FXC_PATH` to the full path of `fxc.exe`. A short source path is helpful with MinGW.
 
-Importe sind additiv: Sie legen neue Playlists an und überschreiben keine bestehenden Listen. Wiederholtes Importieren derselben Datei erzeugt daher weitere Listen. Alle Einträge einer Datei werden gemeinsam gespeichert; bei einem Fehler wird der Import vollständig zurückgerollt. Bereits vorhandene persönliche Entfernen- oder Sperrentscheidungen bleiben erhalten.
-
-Importierte Titel sind sofort in ihrer Playlist sichtbar und können ohne vorherige Kanalindexierung abgespielt werden. Favorisierte Importtitel erscheinen auch in Favoriten. Fehlende Titelangaben werden als `YouTube · <Video-ID>` dargestellt. Es werden keine künstlichen Kanäle angelegt. Falls der Kanal später indexiert wird, haben dessen aktuelle Metadaten Vorrang vor dem importierten Snapshot. Die importierte Identität bleibt über Cacheablauf und Entfernen eines Kanalabonnements hinweg erhalten.
-
-Dateien müssen UTF-8 verwenden und dürfen höchstens 8 MiB groß sein. JSON erlaubt bis zu 100 Playlists und insgesamt 20.000 Titel- beziehungsweise Ausschlusseinträge. Ungültige IDs, unbekannte JSON-Felder, nicht unterstützte Formatversionen sowie beliebige Streaming- oder lokale Dateiadressen werden abgelehnt. Für M3U8 werden öffentliche HTTPS-YouTube-Links oder Video-IDs akzeptiert; doppelte Titel-IDs werden unter Beibehaltung ihres ersten Auftretens zusammengeführt. Ein M3U8-Import ist immer eine manuelle Playlist.
-
-## Indexierung ohne Schlüssel und optionale API
-
-Standard ist yt-dlp 2026.10.26. Für die öffentlichen Kanalrubriken sind weder ein API-Schlüssel noch Browser-Cookies oder eine Anmeldung vorgesehen. Die Indexierung liest ausschließlich Metadaten, keine dauerhaften Audio- oder Videodateien. Wiedergabe puffert Medien getrennt davon über libmpv.
-
-Die normale Grenze ist 200 Einträge je Rubrik; 50, 1.000 oder alle sind einstellbar. Erfasst werden **Videos** und bei aktivierter Option zusätzlich **Streams**. Shorts werden nicht separat indexiert. Der vollständige Abgleich hebt die Grenze auf. Beide Methoden vergleichen die YouTube-IDs mit dem gespeicherten Kanalbestand und zählen nur neue Titel. Bekannte Titel überspringt still. auch dann, wenn sie vor neuen Uploads stehen. Persönlich entfernte Titel bleiben ausgeblendet. Laufende und angekündigte Streams, fehlende Uploaddaten sowie bald ablaufende Metadaten werden bei Bedarf aktualisiert. Abbrechen beendet den laufenden Helfer, bereits gespeicherte Titel bleiben erhalten. Das Ausblenden ins Tray unterbricht einen Abgleich nicht.
-
-Optional kann in **Optionen** die YouTube Data API gewählt werden. Dafür einen eigenen YouTube-Data-API-v3-Schlüssel hinterlegen. Er wird mit Windows-DPAPI geschützt und kann nur vom zugehörigen Windows-Benutzer entschlüsselt werden. Der Schlüssel bleibt vom Playlist-Export ausgeschlossen. Ein gespeicherter Schlüssel wird nur im ausdrücklich gewählten API-Modus verwendet.
-
-Im API-Modus gilt die Upload-Grenze je Kanal. Laufende Streams werden zusätzlich gesucht, da sie nicht zuverlässig in der Upload-Liste stehen; die zusätzliche Suche beansprucht API-Kontingent. Fehler der Livestreamsuche verhindern den gewöhnlichen Upload-Abgleich nicht. Kategorien, Favoriten, Reihenfolgen und persönliche Titelentfernungen bleiben bei einem Abgleich erhalten.
-
-## Datenhaltung
-
-YouTube-Kanalmetadaten laufen nach 30 Tagen ab und werden bei erneuter Indexierung aufgefrischt. Eigene Kategorien, Favoriten, Hörpositionen, Playlist-Verweise und importierte Titel werden getrennt gespeichert. Fehlende Kanalmetadaten können durch einen erneuten Abgleich wiederhergestellt werden. Unbekannte Titel-IDs bleiben beim JSON-Export manueller Playlists erhalten.
-
-Das Entfernen eines Kanals bereinigt dessen indexierte Metadaten und zuordenbare Playlist-Verweise. Ausdrücklich importierte Titel bleiben unabhängige Bibliothekseinträge. Persönliche Video-Vorlieben werden für ein späteres Wiederhinzufügen aufbewahrt. Alte Kategoriezuordnungen werden nicht gelöscht oder beim bloßen Umbenennen einer Playlist verändert.
-
-## Bauen und prüfen
-
-Der Windows-Build verwendet Rust für `x86_64-pc-windows-gnu`, MinGW-w64 mit `gcc` und `windres` sowie den Shadercompiler `fxc.exe` aus dem Windows SDK. Lege die GNU-Werkzeuge in den `PATH` und setze `GPUI_FXC_PATH` auf den vollständigen Pfad zu `fxc.exe`. Ein kurzer Quellpfad ohne Sonderzeichen erleichtert den Build mit MinGW.
-
-Im Verzeichnis mit `Cargo.toml` ausführen.
+Run these commands from the directory containing `Cargo.toml`.
 
 ```powershell
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
@@ -107,22 +86,26 @@ cargo test --locked --lib --no-default-features
 cargo build --locked --release --target x86_64-pc-windows-gnu
 ```
 
-Die fertige `still-radio.exe` liegt unter `target/x86_64-pc-windows-gnu/release`. Kopiere zum Start den Ordner `lib` aus dem Windows-Release daneben. Für Entwicklungsstarts können `STILL_YT_DLP`, `STILL_MPV` und `STILL_DENO` auf die absoluten Pfade der jeweiligen Dateien zeigen.
+The executable is written to `target/x86_64-pc-windows-gnu/release`. Put the `lib` folder from the Windows release next to the executable. During development, `STILL_YT_DLP`, `STILL_MPV` and `STILL_DENO` can point to the respective files by absolute path.
 
-Das Windows-Paket dieser Version enthält yt-dlp `2026.10.26`, Deno `2.9.8` und libmpv aus dem Build `20261111` (mpv `bcde6b93c`). Quellcode und Lizenzhinweise der Laufzeitkomponenten stehen bei den jeweiligen Projekten. [yt-dlp](https://github.com/yt-dlp/yt-dlp/tree/2026.10.26) · [Deno](https://github.com/denoland/deno/tree/v2.9.8) · [mpv](https://github.com/mpv-player/mpv/tree/bcde6b93c)
+The release bundles yt-dlp `2026.10.26`, Deno `2.9.8` and libmpv build `20261111` (mpv `bcde6b93c`). Source and license information for these components is available from the upstream projects. [yt-dlp](https://github.com/yt-dlp/yt-dlp/tree/2026.10.26) · [Deno](https://github.com/denoland/deno/tree/v2.9.8) · [mpv](https://github.com/mpv-player/mpv/tree/bcde6b93c)
 
-## Quellstruktur
+To publish an update, tag the source `v<version>` and attach the tested `release.zip` to a stable GitHub Release. The archive must contain the executable and the three files in `lib` under `LoFi-Radioplayer_<version>/`. The tag, directory and executable versions must agree. The player checks the release marked **Latest**.
 
-- `src/native_ui.rs`, `src/native_input.rs`: GPUI-Oberfläche und native Eingaben.
-- `src/desktop.rs`, `src/tray_hover.rs`, `src/native_tray_menu.rs`: Windows-Fenster, Tray, Systemfarben des Kontextmenüs, Hoverzustände und Instanzaktivierung.
-- `src/player.rs`: libmpv-Worker und Wiedergabezustand.
-- `src/app.rs`: UI-unabhängiger Dienst mit Hintergrundindexierung und Änderungsrevision.
-- `src/store.rs`, `src/model.rs`: SQLite, Migrationen und Bibliotheksmodell.
-- `src/domain.rs`, `src/playlist_io.rs`: Filter/Warteschlange und portabler Playlist-Austausch.
-- `src/yt_dlp.rs`, `src/youtube.rs`, `src/secret.rs`: Metadatenhelfer, optionale API und Windows-DPAPI.
-- `kanaele-und-kategorien.json` enthält die mitgelieferten Kanalquellen.
-- `src/updates.rs` und `src/update.ps1` prüfen GitHub Releases und installieren das portable Windows-Paket.
+### Source layout
 
-Die Umstellung ersetzt WebView und iframe. Daraus wird keine feste RAM-, CPU- oder Startzeitersparnis abgeleitet; solche Werte müssen am tatsächlich gebauten Programm gemessen werden.
+| Files | Purpose |
+| --- | --- |
+| `src/native_ui.rs`, `src/native_input.rs` | GPUI views and native text input. |
+| `src/desktop.rs`, `src/tray_hover.rs`, `src/native_tray_menu.rs` | Windows shell, tray placement, native menu colors and single-instance activation. |
+| `src/player.rs` | libmpv worker and playback state. |
+| `src/app.rs`, `src/native_worker.rs` | Background indexing, persistence and work shared by the views. |
+| `src/store.rs`, `src/model.rs` | SQLite storage, migrations and library models. |
+| `src/domain.rs`, `src/playlist_io.rs` | Filtering, queues and portable playlists. |
+| `src/yt_dlp.rs`, `src/youtube.rs`, `src/secret.rs` | Metadata, the optional API and Windows credential protection. |
+| `src/updates.rs`, `src/update.ps1` | Release checks, package verification, installation and recovery. |
+| `channels.json` | Built-in channel sources. |
 
-Unter Windows verwendet GPUI seinen vorhandenen DXGI-Modus (`GPUI_DISABLE_DIRECT_COMPOSITION=1`, nur im App-Prozess gesetzt). Der Standardmodus von GPUI 0.2.2 legt seine DirectComposition-Fläche vor native Kindfenster; der DXGI-Modus lässt die libmpv-Videofläche sichtbar. Hintergrund: [Microsofts Dokumentation zu CreateTargetForHwnd](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-idcompositiondevice-createtargetforhwnd). Die GPUI-Abhängigkeit selbst bleibt unverändert.
+GPUI 0.2.2 uses its DXGI rendering mode for this process (`GPUI_DISABLE_DIRECT_COMPOSITION=1`) so the native libmpv video surface stays visible. [Microsoft’s DirectComposition documentation](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-idcompositiondevice-createtargetforhwnd)
+
+The still. source code is available under the [Apache License 2.0](LICENSE).
