@@ -1,0 +1,52 @@
+[package]
+name = "still-radio"
+version = "0.0.12"
+repository = "https://github.com/jg3rme1ster/still."
+description = "Ein persönlicher YouTube-Radioplayer mit Kanälen, Livestreams und eigenen Playlists"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui", "dep:windows", "dep:tray-icon", "dep:raw-window-handle", "dep:rfd", "dep:libloading"]
+
+[[bin]]
+name = "still-radio"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[build-dependencies]
+tauri-winres = "=0.3.7"
+
+[dependencies]
+anyhow = "1"
+gpui = { version = "=0.2.2", default-features = false, optional = true }
+tray-icon = { version = "0.21", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+rfd = { version = "0.15", optional = true }
+libloading = { version = "0.8", optional = true }
+unicode-segmentation = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "net", "time"] }
+url = "2"
+percent-encoding = "2"
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Accessibility", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_SystemInformation"], optional = true }
+
+[dev-dependencies]
+libloading = "0.8"
+rfd = "0.15"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
